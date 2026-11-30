@@ -114,7 +114,7 @@ export default function PlanEditorScreen() {
   }
 
   function start() {
-    Alert.alert('Już niedługo', 'Tryb treningu pojawi się w etapie 3.');
+    router.push({ pathname: '/workout/[planId]', params: { planId: String(planId) } });
   }
 
   const rest = plan?.rest_seconds ?? 5;

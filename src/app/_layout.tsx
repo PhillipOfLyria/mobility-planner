@@ -36,6 +36,10 @@ export default function RootLayout() {
             <Stack.Screen name="exercise/[id]" options={{ title: 'Ćwiczenie' }} />
             <Stack.Screen name="plan/[id]" options={{ title: '' }} />
             <Stack.Screen name="plan/pick" options={{ title: 'Dodaj z bazy', presentation: 'modal' }} />
+            <Stack.Screen
+              name="workout/[planId]"
+              options={{ headerShown: false, presentation: 'fullScreenModal', gestureEnabled: false }}
+            />
           </Stack>
         </SQLiteProvider>
       </ThemeProvider>
