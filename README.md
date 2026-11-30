@@ -1,0 +1,33 @@
+# Mobility Planner
+
+Aplikacja na iPhone'a do planowania ćwiczeń mobilnościowych, wzmacniających i rozciągania.
+React Native + Expo SDK 58, dane lokalnie w SQLite.
+
+## Uruchomienie w Expo Go
+
+1. Zainstaluj Node.js (wersja LTS) na komputerze i Expo Go z App Store na iPhonie.
+2. W folderze projektu:
+
+   ```
+   npm install
+   npx expo start
+   ```
+
+3. Zeskanuj kod QR aparatem iPhone'a. Telefon i komputer muszą być w tej samej sieci Wi-Fi.
+   Jeśli połączenie nie działa (np. sieć uczelniana), użyj `npx expo start --tunnel`.
+
+## Struktura
+
+- `src/app/` - ekrany (Expo Router): zakładki Ćwiczenia i Plany, formularz ćwiczenia
+- `src/lib/db.ts` - baza SQLite i migracje
+- `src/lib/media.ts` - wybór GIF-a lub wideo i zapis w pamięci aplikacji
+- `src/lib/theme.ts` - kolory i etykiety
+- `src/components/MediaView.tsx` - wyświetlanie GIF-a lub zapętlonego wideo
+
+## Etapy
+
+1. Baza ćwiczeń z GIF-em lub wideo (gotowe)
+2. Edytor planów
+3. Tryb treningu
+4. Eksport i import bazy
+5. Build IPA przez GitHub Actions i instalacja przez AltStore lub SideStore
