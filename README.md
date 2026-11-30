@@ -27,7 +27,7 @@ React Native + Expo SDK 58, dane lokalnie w SQLite.
 ## Etapy
 
 1. Baza ćwiczeń z GIF-em lub wideo (gotowe)
-2. Edytor planów
+2. Edytor planów (gotowe)
 3. Tryb treningu
 4. Eksport i import bazy
 5. Build IPA przez GitHub Actions i instalacja przez AltStore lub SideStore

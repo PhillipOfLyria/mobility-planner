@@ -101,6 +101,151 @@ export async function deleteExercise(db: SQLiteDatabase, id: number): Promise<vo
   await db.runAsync('DELETE FROM exercises WHERE id = ?', id);
 }
 
+// Plany
+
+export interface Plan {
+  id: number;
+  name: string;
+  rest_seconds: number;
+  created_at: number;
+  updated_at: number;
+}
+
+export interface PlanSummary extends Plan {
+  item_count: number;
+  /** Szacowany czas w sekundach (powtórzenie liczone jako 3 s, plus przerwy). */
+  est_seconds: number;
+}
+
+/** Element planu razem z danymi ćwiczenia. */
+export interface PlanItem {
+  id: number;
+  plan_id: number;
+  exercise_id: number;
+  position: number;
+  mode: Mode;
+  amount: number;
+  name: string;
+  description: string;
+  type: ExerciseType;
+  media_file: string | null;
+  media_kind: MediaKind | null;
+}
+
+export const SECONDS_PER_REP = 3;
+
+export function estimateSeconds(items: { mode: Mode; amount: number }[], restSeconds: number): number {
+  const work = items.reduce((s, i) => s + (i.mode === 'time' ? i.amount : i.amount * SECONDS_PER_REP), 0);
+  return work + Math.max(0, items.length - 1) * restSeconds;
+}
+
+export async function listPlans(db: SQLiteDatabase): Promise<PlanSummary[]> {
+  const plans = await db.getAllAsync<Plan>('SELECT * FROM plans ORDER BY updated_at DESC');
+  const items = await db.getAllAsync<{ plan_id: number; mode: Mode; amount: number }>(
+    'SELECT plan_id, mode, amount FROM plan_items',
+  );
+  return plans.map((p) => {
+    const own = items.filter((i) => i.plan_id === p.id);
+    return { ...p, item_count: own.length, est_seconds: estimateSeconds(own, p.rest_seconds) };
+  });
+}
+
+export async function getPlan(db: SQLiteDatabase, id: number): Promise<Plan | null> {
+  return db.getFirstAsync<Plan>('SELECT * FROM plans WHERE id = ?', id);
+}
+
+export async function createPlan(db: SQLiteDatabase, name: string): Promise<number> {
+  const now = Date.now();
+  const res = await db.runAsync(
+    'INSERT INTO plans (name, rest_seconds, created_at, updated_at) VALUES (?, 5, ?, ?)',
+    name, now, now,
+  );
+  return res.lastInsertRowId;
+}
+
+export async function updatePlan(
+  db: SQLiteDatabase,
+  id: number,
+  fields: { name?: string; rest_seconds?: number },
+): Promise<void> {
+  const plan = await getPlan(db, id);
+  if (!plan) return;
+  await db.runAsync(
+    'UPDATE plans SET name = ?, rest_seconds = ?, updated_at = ? WHERE id = ?',
+    fields.name ?? plan.name, fields.rest_seconds ?? plan.rest_seconds, Date.now(), id,
+  );
+}
+
+export async function deletePlan(db: SQLiteDatabase, id: number): Promise<void> {
+  await db.runAsync('DELETE FROM plans WHERE id = ?', id);
+}
+
+export async function duplicatePlan(db: SQLiteDatabase, id: number): Promise<number | null> {
+  const plan = await getPlan(db, id);
+  if (!plan) return null;
+  let newId = 0;
+  await db.withTransactionAsync(async () => {
+    const now = Date.now();
+    const res = await db.runAsync(
+      'INSERT INTO plans (name, rest_seconds, created_at, updated_at) VALUES (?, ?, ?, ?)',
+      `${plan.name} (kopia)`, plan.rest_seconds, now, now,
+    );
+    newId = res.lastInsertRowId;
+    await db.runAsync(
+      `INSERT INTO plan_items (plan_id, exercise_id, position, mode, amount)
+       SELECT ?, exercise_id, position, mode, amount FROM plan_items WHERE plan_id = ?`,
+      newId, id,
+    );
+  });
+  return newId;
+}
+
+export async function listPlanItems(db: SQLiteDatabase, planId: number): Promise<PlanItem[]> {
+  return db.getAllAsync<PlanItem>(
+    `SELECT pi.id, pi.plan_id, pi.exercise_id, pi.position, pi.mode, pi.amount,
+            e.name, e.description, e.type, e.media_file, e.media_kind
+     FROM plan_items pi JOIN exercises e ON e.id = pi.exercise_id
+     WHERE pi.plan_id = ? ORDER BY pi.position`,
+    planId,
+  );
+}
+
+/** Dodaje ćwiczenia na koniec planu z ich domyślnym czasem lub powtórzeniami. */
+export async function addPlanItems(db: SQLiteDatabase, planId: number, exerciseIds: number[]): Promise<void> {
+  await db.withTransactionAsync(async () => {
+    const row = await db.getFirstAsync<{ maxPos: number | null }>(
+      'SELECT MAX(position) AS maxPos FROM plan_items WHERE plan_id = ?', planId,
+    );
+    let pos = (row?.maxPos ?? -1) + 1;
+    for (const exId of exerciseIds) {
+      await db.runAsync(
+        `INSERT INTO plan_items (plan_id, exercise_id, position, mode, amount)
+         SELECT ?, id, ?, mode, amount FROM exercises WHERE id = ?`,
+        planId, pos, exId,
+      );
+      pos += 1;
+    }
+    await db.runAsync('UPDATE plans SET updated_at = ? WHERE id = ?', Date.now(), planId);
+  });
+}
+
+export async function updatePlanItem(db: SQLiteDatabase, itemId: number, mode: Mode, amount: number): Promise<void> {
+  await db.runAsync('UPDATE plan_items SET mode = ?, amount = ? WHERE id = ?', mode, amount, itemId);
+}
+
+export async function removePlanItem(db: SQLiteDatabase, itemId: number): Promise<void> {
+  await db.runAsync('DELETE FROM plan_items WHERE id = ?', itemId);
+}
+
+/** Zapisuje kolejność: indeks w tablicy staje się pozycją. */
+export async function reorderPlanItems(db: SQLiteDatabase, orderedIds: number[]): Promise<void> {
+  await db.withTransactionAsync(async () => {
+    for (let i = 0; i < orderedIds.length; i++) {
+      await db.runAsync('UPDATE plan_items SET position = ? WHERE id = ?', i, orderedIds[i]);
+    }
+  });
+}
+
 /** Ile planów zawiera dane ćwiczenie (do ostrzeżenia przy usuwaniu). */
 export async function countPlansUsingExercise(db: SQLiteDatabase, id: number): Promise<number> {
   const row = await db.getFirstAsync<{ n: number }>(

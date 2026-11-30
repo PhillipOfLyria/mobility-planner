@@ -26,15 +26,12 @@ import {
 } from '../../lib/db';
 import { deleteMedia, mediaUri, pickMedia, saveMedia, type PickedMedia } from '../../lib/media';
 import { colors, TYPE_META, TYPE_ORDER } from '../../lib/theme';
+import { AmountStepper, DEFAULT_AMOUNT, MODE_OPTIONS, Segmented } from '../../components/ui';
 
 type MediaState =
   | { source: 'stored'; kind: MediaKind; file: string }
   | { source: 'picked'; kind: MediaKind; picked: PickedMedia }
   | null;
-
-const STEP: Record<Mode, number> = { time: 5, reps: 1 };
-const MIN: Record<Mode, number> = { time: 5, reps: 1 };
-const MAX: Record<Mode, number> = { time: 3600, reps: 999 };
 
 export default function ExerciseFormScreen() {
   const db = useSQLiteContext();
@@ -49,8 +46,7 @@ export default function ExerciseFormScreen() {
   const [description, setDescription] = useState('');
   const [type, setType] = useState<ExerciseType>('stretch');
   const [mode, setMode] = useState<Mode>('time');
-  const [amounts, setAmounts] = useState<Record<Mode, number>>({ time: 30, reps: 10 });
-  const [amountText, setAmountText] = useState('30');
+  const [amounts, setAmounts] = useState<Record<Mode, number>>({ ...DEFAULT_AMOUNT });
   const [media, setMedia] = useState<MediaState>(null);
   const [originalFile, setOriginalFile] = useState<string | null>(null);
 
@@ -68,7 +64,6 @@ export default function ExerciseFormScreen() {
         setType(e.type);
         setMode(e.mode);
         setAmounts((a) => ({ ...a, [e.mode]: e.amount }));
-        setAmountText(String(e.amount));
         if (e.media_file && e.media_kind) {
           setMedia({ source: 'stored', kind: e.media_kind, file: e.media_file });
         }
@@ -81,14 +76,7 @@ export default function ExerciseFormScreen() {
   const amount = amounts[mode];
 
   function setAmount(value: number) {
-    const v = Math.min(MAX[mode], Math.max(MIN[mode], Math.round(value)));
-    setAmounts((a) => ({ ...a, [mode]: v }));
-    setAmountText(String(v));
-  }
-
-  function switchMode(m: Mode) {
-    setMode(m);
-    setAmountText(String(amounts[m]));
+    setAmounts((a) => ({ ...a, [mode]: value }));
   }
 
   async function choose(kind: MediaKind) {
@@ -246,42 +234,9 @@ export default function ExerciseFormScreen() {
           {/* Czas / powtórzenia */}
           <View style={styles.field}>
             <Text style={styles.label}>Domyślnie</Text>
-            <Segmented
-              options={[
-                { value: 'time', label: 'Czas' },
-                { value: 'reps', label: 'Powtórzenia' },
-              ]}
-              value={mode}
-              onChange={switchMode}
-            />
-            <View style={styles.stepper}>
-              <Pressable
-                style={styles.stepBtn}
-                onPress={() => setAmount(amount - STEP[mode])}
-                accessibilityLabel="Zmniejsz"
-              >
-                <Ionicons name="remove" size={24} color={colors.text} />
-              </Pressable>
-              <View style={styles.amountBox}>
-                <TextInput
-                  value={amountText}
-                  onChangeText={(t) => setAmountText(t.replace(/[^0-9]/g, ''))}
-                  onEndEditing={() => setAmount(Number(amountText) || MIN[mode])}
-                  keyboardType="number-pad"
-                  style={styles.amountInput}
-                  maxLength={4}
-                  selectTextOnFocus
-                  accessibilityLabel={mode === 'time' ? 'Czas w sekundach' : 'Liczba powtórzeń'}
-                />
-                <Text style={styles.amountUnit}>{mode === 'time' ? 's' : 'powt.'}</Text>
-              </View>
-              <Pressable
-                style={styles.stepBtn}
-                onPress={() => setAmount(amount + STEP[mode])}
-                accessibilityLabel="Zwiększ"
-              >
-                <Ionicons name="add" size={24} color={colors.text} />
-              </Pressable>
+            <Segmented options={MODE_OPTIONS} value={mode} onChange={setMode} />
+            <View style={{ marginTop: 4 }}>
+              <AmountStepper mode={mode} value={amount} onChange={setAmount} />
             </View>
           </View>
         </ScrollView>
@@ -303,37 +258,6 @@ export default function ExerciseFormScreen() {
           </Pressable>
         </View>
       )}
-    </View>
-  );
-}
-
-function Segmented<T extends string>({
-  options,
-  value,
-  onChange,
-}: {
-  options: { value: T; label: string }[];
-  value: T;
-  onChange: (v: T) => void;
-}) {
-  return (
-    <View style={styles.segmented}>
-      {options.map((o) => {
-        const active = o.value === value;
-        return (
-          <Pressable
-            key={o.value}
-            onPress={() => onChange(o.value)}
-            style={[styles.segment, active && styles.segmentActive]}
-            accessibilityRole="button"
-            accessibilityState={{ selected: active }}
-          >
-            <Text style={[styles.segmentText, active && styles.segmentTextActive]} numberOfLines={1}>
-              {o.label}
-            </Text>
-          </Pressable>
-        );
-      })}
     </View>
   );
 }
@@ -421,25 +345,6 @@ const styles = StyleSheet.create({
     fontSize: 16,
   },
   textarea: { minHeight: 96 },
-  segmented: { flexDirection: 'row', gap: 4, padding: 4, borderRadius: 12, backgroundColor: colors.surface2 },
-  segment: { flex: 1, height: 44, borderRadius: 9, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 },
-  segmentActive: { backgroundColor: colors.accent },
-  segmentText: { color: colors.text, fontSize: 14, fontWeight: '500' },
-  segmentTextActive: { color: colors.onAccent, fontWeight: '600' },
-  stepper: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 4 },
-  stepBtn: {
-    width: 56,
-    height: 56,
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface2,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  amountBox: { flexDirection: 'row', alignItems: 'baseline', gap: 6 },
-  amountInput: { color: colors.text, fontSize: 32, fontWeight: '700', minWidth: 60, textAlign: 'right', padding: 0 },
-  amountUnit: { color: colors.muted, fontSize: 16, fontWeight: '500' },
   footer: {
     position: 'absolute',
     left: 0,

@@ -29,6 +29,21 @@ export function formatSeconds(total: number): string {
   return `${m}:${String(s).padStart(2, '0')} min`;
 }
 
+export function formatDuration(totalSeconds: number): string {
+  if (totalSeconds <= 0) return '0 min';
+  if (totalSeconds < 60) return `około ${totalSeconds} s`;
+  return `około ${Math.round(totalSeconds / 60)} min`;
+}
+
 export function formatAmount(mode: Mode, amount: number): string {
   return mode === 'time' ? formatSeconds(amount) : `${amount} powt.`;
+}
+
+/** Odmiana: 1 ćwiczenie, 2-4 ćwiczenia, 5+ ćwiczeń. */
+export function exerciseWord(n: number): string {
+  if (n === 1) return 'ćwiczenie';
+  const last = n % 10;
+  const lastTwo = n % 100;
+  if (last >= 2 && last <= 4 && (lastTwo < 12 || lastTwo > 14)) return 'ćwiczenia';
+  return 'ćwiczeń';
 }

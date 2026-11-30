@@ -7,17 +7,9 @@ import { FlatList, Pressable, ScrollView, StyleSheet, Text, TextInput, View } fr
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { listExercises, type Exercise, type ExerciseType } from '../../lib/db';
 import { mediaUri } from '../../lib/media';
-import { colors, formatAmount, TYPE_META, TYPE_ORDER } from '../../lib/theme';
+import { colors, exerciseWord, formatAmount, TYPE_META, TYPE_ORDER } from '../../lib/theme';
 
 type Filter = 'all' | ExerciseType;
-
-function exerciseWord(n: number): string {
-  if (n === 1) return 'ćwiczenie';
-  const last = n % 10;
-  const lastTwo = n % 100;
-  if (last >= 2 && last <= 4 && (lastTwo < 12 || lastTwo > 14)) return 'ćwiczenia';
-  return 'ćwiczeń';
-}
 
 export default function ExercisesScreen() {
   const db = useSQLiteContext();
