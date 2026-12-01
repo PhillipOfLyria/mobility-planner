@@ -29,5 +29,5 @@ React Native + Expo SDK 58, dane lokalnie w SQLite.
 1. Baza ćwiczeń z GIF-em lub wideo (gotowe)
 2. Edytor planów (gotowe)
 3. Tryb treningu (gotowe)
-4. Eksport i import bazy
+4. Eksport i import bazy (gotowe)
 5. Build IPA przez GitHub Actions i instalacja przez AltStore lub SideStore
