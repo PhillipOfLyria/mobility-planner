@@ -5,7 +5,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { initialWindowMetrics, useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle } from 'react-native-svg';
 import { MediaView } from '../../components/MediaView';
 import { getPlan, listPlanItems, type Plan, type PlanItem } from '../../lib/db';
@@ -34,8 +34,23 @@ function formatClock(ms: number): string {
   return `${m}:${String(s).padStart(2, '0')}`;
 }
 
+/**
+ * Odstępy od paska statusu i dolnej krawędzi. SafeAreaView w modalu pełnoekranowym
+ * czasem dostaje 0 przy pierwszym renderze, więc bierzemy większą z wartości:
+ * bieżącej z kontekstu albo zmierzonej przy starcie apki.
+ */
+function useScreenInsets() {
+  const insets = useSafeAreaInsets();
+  const initial = initialWindowMetrics?.insets;
+  return {
+    top: Math.max(insets.top, initial?.top ?? 0, 20),
+    bottom: Math.max(insets.bottom, initial?.bottom ?? 0, 12),
+  };
+}
+
 export default function WorkoutScreen() {
   useKeepAwake();
+  const safe = useScreenInsets();
   const db = useSQLiteContext();
   const { planId } = useLocalSearchParams<{ planId: string }>();
 
@@ -204,7 +219,7 @@ export default function WorkoutScreen() {
   if (phase.kind === 'done') {
     const elapsed = (finishedAt ?? Date.now()) - startedAtRef.current;
     return (
-      <SafeAreaView style={[styles.root, styles.doneRoot]}>
+      <View style={[styles.root, styles.doneRoot, { paddingTop: safe.top, paddingBottom: safe.bottom }]}>
         <View style={styles.doneIcon}>
           <Ionicons name="checkmark" size={56} color={colors.onAccent} />
         </View>
@@ -217,7 +232,7 @@ export default function WorkoutScreen() {
         <Pressable style={styles.primaryBtn} onPress={() => router.back()} accessibilityRole="button">
           <Text style={styles.primaryText}>Zakończ</Text>
         </Pressable>
-      </SafeAreaView>
+      </View>
     );
   }
 
@@ -233,7 +248,7 @@ export default function WorkoutScreen() {
     phase.kind === 'ready' ? 'Przygotuj się' : phase.kind === 'rest' ? 'Przerwa' : null;
 
   return (
-    <SafeAreaView style={styles.root}>
+    <View style={[styles.root, { paddingTop: safe.top, paddingBottom: safe.bottom }]}>
       {/* Pasek górny */}
       <View style={styles.topBar}>
         <Pressable onPress={confirmExit} hitSlop={10} style={styles.iconBtn} accessibilityLabel="Zakończ trening">
@@ -323,7 +338,7 @@ export default function WorkoutScreen() {
           <Ionicons name="arrow-forward" size={22} color={colors.onAccent} />
         </Pressable>
       </View>
-    </SafeAreaView>
+    </View>
   );
 }
 
