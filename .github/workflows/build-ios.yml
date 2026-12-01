@@ -1,0 +1,86 @@
+name: Build iOS (IPA)
+
+# Uruchamiany ręcznie: zakładka Actions > Build iOS (IPA) > Run workflow.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write # potrzebne do utworzenia Release z plikiem IPA
+
+concurrency:
+  group: ios-build
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 60
+    env:
+      CI: 1
+    steps:
+      - name: Pobierz kod
+        uses: actions/checkout@v5
+
+      - name: Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Wybierz najnowszy Xcode
+        run: |
+          XCODE=$(ls -d /Applications/Xcode_*.app | grep -iv beta | sort -V | tail -1)
+          echo "Używam: $XCODE"
+          sudo xcode-select -s "$XCODE"
+          xcodebuild -version
+
+      - name: Zależności JavaScript
+        run: npm ci
+
+      - name: Wygeneruj projekt iOS (expo prebuild + pod install)
+        run: npx expo prebuild --platform ios --clean
+
+      - name: Zbuduj aplikację (bez podpisu, podpisze ją AltStore)
+        run: |
+          xcodebuild \
+            -workspace ios/MobilityPlanner.xcworkspace \
+            -scheme MobilityPlanner \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            CURRENT_PROJECT_VERSION=${{ github.run_number }} \
+            -quiet \
+            build
+
+      - name: Spakuj IPA
+        run: |
+          APP=build/Build/Products/Release-iphoneos/MobilityPlanner.app
+          test -d "$APP"
+          rm -rf Payload && mkdir Payload
+          cp -R "$APP" Payload/
+          zip -qry MobilityPlanner.ipa Payload
+          ls -lh MobilityPlanner.ipa
+
+      - name: Opublikuj jako Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VERSION=$(node -p "require('./app.json').expo.version")
+          TAG="build-${{ github.run_number }}"
+          gh release create "$TAG" MobilityPlanner.ipa \
+            --title "Mobility Planner $VERSION (build ${{ github.run_number }})" \
+            --notes "Zbudowano z commita ${GITHUB_SHA::7}. Pobierz MobilityPlanner.ipa na iPhonie i otwórz w AltStore Classic (My Apps > +)." \
+            --latest
+
+      - name: Kopia IPA w artefaktach (na wypadek problemu z Release)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: MobilityPlanner-ipa
+          path: MobilityPlanner.ipa
+          if-no-files-found: ignore
+          retention-days: 14

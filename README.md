@@ -30,4 +30,15 @@ React Native + Expo SDK 58, dane lokalnie w SQLite.
 2. Edytor planów (gotowe)
 3. Tryb treningu (gotowe)
 4. Eksport i import bazy (gotowe)
-5. Build IPA przez GitHub Actions i instalacja przez AltStore lub SideStore
+5. Build IPA przez GitHub Actions i instalacja przez AltStore (gotowe)
+
+## Build IPA i instalacja przez AltStore Classic
+
+1. GitHub > zakładka Actions > Build iOS (IPA) > Run workflow. Build trwa ok. 15-25 min.
+2. Gotowy plik jest w zakładce Releases (build-N) jako MobilityPlanner.ipa.
+3. Na iPhonie otwórz stronę Release w Safari, pobierz MobilityPlanner.ipa (trafi do Plików > Pobrane).
+4. AltServer uruchomiony na komputerze, telefon w tej samej sieci Wi-Fi.
+5. AltStore Classic > My Apps > + > wybierz MobilityPlanner.ipa.
+6. Co 7 dni: AltStore Classic > My Apps > Refresh All (z AltServerem w tej samej sieci).
+
+Nowa wersja: uruchom workflow ponownie i zainstaluj nowe IPA tak samo. Dane zostają.
