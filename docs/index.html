@@ -1,0 +1,1411 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0F1214">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Mobility">
+<title>Mobility Planner</title>
+<link rel="manifest" href="./manifest.json">
+<link rel="apple-touch-icon" href="./icon-180.png">
+<link rel="icon" href="./icon-192.png">
+<style>
+:root {
+  --bg: #0F1214; --surface: #151A1D; --surface2: #1A2024; --surface3: #202A2F;
+  --border: #2A343A; --border-strong: #34414A; --text: #E8ECEE; --muted: #9AA5AB;
+  --accent: #4FD1B5; --on-accent: #0B1512; --danger: #FF7A7A;
+  --st: env(safe-area-inset-top, 0px); --sb: env(safe-area-inset-bottom, 0px);
+  --tabbar: calc(62px + var(--sb));
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; background: var(--bg); color: var(--text); }
+body {
+  font: 16px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  min-height: 100vh; min-height: 100dvh; overscroll-behavior-y: none;
+}
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+input, textarea { font: inherit; color: var(--text); }
+svg.i { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+.hidden { display: none !important; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+
+/* Układ ekranów */
+.screen { padding: calc(var(--st) + 12px) 20px calc(var(--tabbar) + 100px); }
+.screen.no-tabs { padding-bottom: calc(var(--sb) + 110px); }
+h1 { font-size: 28px; font-weight: 700; margin: 0; }
+.sub { color: var(--muted); font-size: 14px; margin: 4px 0 12px; }
+.topbar { display: flex; align-items: center; gap: 12px; min-height: 44px; margin: 0 -8px 8px; }
+.topbar .title { flex: 1; font-size: 17px; font-weight: 600; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.icon-btn { width: 44px; height: 44px; display: grid; place-items: center; border-radius: 12px; }
+.icon-btn.danger { color: var(--danger); }
+.icon-btn:active, .row:active, .card:active { opacity: .7; }
+
+/* Pasek zakładek */
+.tabbar {
+  position: fixed; left: 0; right: 0; bottom: 0; height: var(--tabbar); padding-bottom: var(--sb);
+  display: flex; background: var(--surface); border-top: 1px solid var(--border); z-index: 10;
+}
+.tabbar a { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; color: var(--muted); text-decoration: none; font-size: 11px; font-weight: 500; }
+.tabbar a.on { color: var(--accent); }
+
+/* Wyszukiwarka i filtry */
+.search { display: flex; align-items: center; gap: 10px; height: 48px; padding: 0 14px; border-radius: 14px; background: var(--surface2); color: var(--muted); }
+.search input { flex: 1; border: 0; background: none; outline: none; font-size: 16px; min-width: 0; }
+.chips { display: flex; gap: 8px; overflow-x: auto; margin: 12px -20px; padding: 0 20px; scrollbar-width: none; }
+.chips::-webkit-scrollbar { display: none; }
+.chip { height: 44px; padding: 0 16px; border-radius: 999px; border: 1px solid var(--border); font-size: 14px; font-weight: 500; white-space: nowrap; }
+.chip.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
+
+/* Listy */
+.list { display: flex; flex-direction: column; gap: 8px; }
+.row { display: flex; align-items: center; gap: 14px; padding: 10px; border-radius: 16px; background: var(--surface); text-align: left; width: 100%; }
+.thumb { width: 52px; height: 52px; border-radius: 12px; background: var(--surface3); display: grid; place-items: center; overflow: hidden; color: var(--muted); flex: none; }
+.thumb img { width: 100%; height: 100%; object-fit: cover; }
+.grow { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.name { font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.meta { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 13px; }
+.tag { font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 999px; white-space: nowrap; }
+.empty { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 60px 30px 0; color: var(--muted); text-align: center; font-size: 15px; }
+.empty svg.i { width: 40px; height: 40px; stroke-width: 1.5; }
+.card { display: flex; align-items: center; gap: 14px; padding: 14px; border-radius: 16px; background: var(--surface); width: 100%; text-align: left; }
+.card-icon { width: 48px; height: 48px; border-radius: 12px; background: var(--surface3); display: grid; place-items: center; color: var(--accent); flex: none; }
+
+.fab {
+  position: fixed; right: 20px; bottom: calc(var(--tabbar) + 20px); width: 60px; height: 60px; border-radius: 30px;
+  background: var(--accent); color: var(--on-accent); display: grid; place-items: center;
+  box-shadow: 0 4px 12px rgba(0,0,0,.45); z-index: 5;
+}
+.fab svg.i { width: 30px; height: 30px; }
+
+/* Formularze */
+.field { display: flex; flex-direction: column; gap: 8px; margin-top: 18px; }
+.label { color: var(--muted); font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: .5px; }
+.input { height: 50px; padding: 0 14px; border-radius: 12px; background: var(--surface2); border: 1px solid var(--border); outline: none; font-size: 16px; width: 100%; }
+.input:focus { border-color: var(--accent); }
+textarea.input { height: 110px; padding: 12px 14px; resize: vertical; }
+.seg { display: flex; gap: 4px; padding: 4px; border-radius: 12px; background: var(--surface2); }
+.seg button { flex: 1; height: 44px; border-radius: 9px; font-size: 14px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 0 4px; }
+.seg button.on { background: var(--accent); color: var(--on-accent); font-weight: 600; }
+.stepper { display: flex; align-items: center; justify-content: space-between; margin-top: 4px; }
+.step-btn { width: 56px; height: 56px; border-radius: 16px; background: var(--surface2); border: 1px solid var(--border); display: grid; place-items: center; }
+.amount { display: flex; align-items: baseline; gap: 6px; }
+.amount input { width: 96px; border: 0; background: none; outline: none; text-align: right; font-size: 32px; font-weight: 700; padding: 0; }
+.amount span { color: var(--muted); font-size: 16px; font-weight: 500; }
+
+.pick-row { display: flex; gap: 10px; }
+.pick-btn { flex: 1; height: 120px; border-radius: 16px; border: 1px dashed var(--border-strong); background: var(--surface); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; color: var(--accent); }
+.pick-btn b { color: var(--text); font-size: 15px; }
+.pick-btn small { color: var(--muted); font-size: 12px; }
+.media-box { border-radius: 16px; overflow: hidden; background: var(--surface); }
+.media-preview { height: 240px; background: #000; display: grid; place-items: center; }
+.media-preview img, .media-preview video { width: 100%; height: 100%; object-fit: contain; display: block; }
+.media-actions { display: flex; gap: 8px; padding: 10px; }
+.small-btn { flex: 1; height: 40px; border-radius: 10px; background: var(--surface2); display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 13px; font-weight: 600; }
+.small-btn svg.i { width: 18px; height: 18px; }
+.small-btn.danger { color: var(--danger); }
+
+.footer {
+  position: fixed; left: 0; right: 0; bottom: 0; padding: 12px 20px calc(12px + var(--sb));
+  background: linear-gradient(transparent, var(--bg) 30%); z-index: 6;
+}
+.btn { height: 56px; width: 100%; border-radius: 16px; display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 17px; font-weight: 700; }
+.btn.primary { background: var(--accent); color: var(--on-accent); }
+.btn.secondary { background: var(--surface2); border: 1px solid var(--border); }
+a.btn { color: var(--text); text-decoration: none; }
+a.btn.primary { color: var(--on-accent); }
+.btn:disabled { opacity: .5; }
+.btn:active:not(:disabled) { opacity: .75; }
+
+/* Edytor planu */
+.plan-name { width: 100%; border: 0; background: none; outline: none; font-size: 26px; font-weight: 700; padding: 0; }
+.rest-row { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-radius: 14px; background: var(--surface); margin-top: 4px; }
+.rest-row .lbl { flex: 1; font-size: 14px; font-weight: 500; }
+.rest-btn { width: 36px; height: 36px; border-radius: 10px; background: var(--surface2); display: grid; place-items: center; }
+.rest-btn svg.i { width: 18px; height: 18px; }
+.rest-val { color: var(--accent); font-weight: 700; min-width: 44px; text-align: center; font-size: 15px; }
+.hint { color: var(--muted); font-size: 12px; margin: 8px 0 4px; }
+.prow { display: flex; align-items: center; gap: 6px; padding: 0 12px 0 0; min-height: 56px; border-radius: 14px; background: var(--surface); }
+.prow.dragging { background: var(--surface3); box-shadow: 0 6px 18px rgba(0,0,0,.5); position: relative; z-index: 3; }
+.handle { width: 44px; height: 56px; display: grid; place-items: center; color: var(--muted); touch-action: none; flex: none; }
+.idx { width: 28px; height: 28px; border-radius: 8px; background: var(--surface3); display: grid; place-items: center; color: var(--muted); font-size: 14px; font-weight: 700; flex: none; }
+.prow .name { flex: 1; padding-left: 6px; }
+.pill { padding: 6px 10px; border-radius: 10px; background: var(--surface3); color: var(--accent); font-size: 14px; font-weight: 700; white-space: nowrap; }
+.add-btn { display: flex; align-items: center; justify-content: center; gap: 8px; height: 52px; border-radius: 14px; border: 1px dashed var(--border-strong); color: var(--accent); font-size: 15px; font-weight: 600; margin-top: 8px; width: 100%; }
+
+/* Arkusz (modal) */
+.sheet-wrap { position: fixed; inset: 0; background: rgba(0,0,0,.55); z-index: 20; display: flex; align-items: flex-end; }
+.sheet { width: 100%; background: var(--surface); border-radius: 20px 20px 0 0; padding: 10px 20px calc(20px + var(--sb)); display: flex; flex-direction: column; gap: 14px; animation: up .2s ease-out; }
+@keyframes up { from { transform: translateY(40px); opacity: 0; } }
+.grabber { width: 40px; height: 5px; border-radius: 3px; background: var(--border-strong); align-self: center; }
+.sheet h2 { font-size: 20px; margin: 0; }
+.sheet p { color: var(--muted); font-size: 13px; margin: -6px 0 0; }
+.sheet-btns { display: flex; gap: 10px; }
+.sheet-btns .btn { flex: 1; }
+.btn.danger-outline { background: var(--surface2); color: var(--danger); font-size: 15px; }
+
+/* Wybór ćwiczeń */
+.check { width: 28px; height: 28px; border-radius: 8px; border: 2px solid var(--border-strong); display: grid; place-items: center; font-size: 13px; font-weight: 700; flex: none; }
+.row.sel { outline: 2px solid var(--accent); outline-offset: -2px; }
+.row.sel .check { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+
+/* Trening */
+.workout { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; padding: calc(var(--st) + 4px) 0 calc(var(--sb) + 12px); }
+.w-top { display: flex; align-items: center; gap: 8px; padding: 0 12px; height: 52px; }
+.w-top .plan { flex: 1; text-align: center; font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.w-top .counter { color: var(--muted); font-size: 15px; font-weight: 600; min-width: 44px; text-align: right; padding-right: 8px; }
+.progress { display: flex; gap: 4px; padding: 0 20px; margin-bottom: 12px; }
+.progress i { flex: 1; height: 4px; border-radius: 2px; background: var(--border); }
+.progress i.on { background: var(--accent); }
+.w-content { flex: 1; overflow-y: auto; padding: 0 20px 24px; display: flex; flex-direction: column; gap: 16px; }
+.phase { color: var(--accent); font-size: 28px; font-weight: 700; text-align: center; margin-top: 4px; }
+.upnext { color: var(--muted); font-size: 15px; text-align: center; margin-top: -10px; }
+.w-media { height: 240px; border-radius: 20px; background: var(--surface); overflow: hidden; display: grid; place-items: center; color: var(--muted); flex: none; }
+.w-media.dim { opacity: .55; height: 180px; }
+.w-media img, .w-media video { width: 100%; height: 100%; object-fit: contain; display: block; }
+.w-media svg.i { width: 72px; height: 72px; stroke-width: 1.2; }
+.w-title { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+.w-title h2 { font-size: 24px; margin: 0; }
+.w-title p { color: var(--muted); font-size: 15px; line-height: 22px; margin: 0; white-space: pre-wrap; }
+.ring { position: relative; width: 168px; height: 168px; align-self: center; flex: none; }
+.ring svg { transform: rotate(-90deg); }
+.ring .c { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
+.ring .t { font-size: 40px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.ring .s { color: var(--muted); font-size: 13px; }
+.reps { align-self: center; width: 100%; height: 150px; border-radius: 20px; background: var(--surface); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; user-select: none; -webkit-user-select: none; }
+.reps:active { background: var(--surface3); }
+.reps .v { font-size: 56px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.reps .v small { color: var(--muted); font-size: 28px; font-weight: 600; }
+.reps .h { color: var(--muted); font-size: 14px; }
+.nextline { color: var(--muted); font-size: 14px; text-align: center; }
+.controls { display: flex; gap: 10px; padding: 8px 20px 0; }
+.side-btn { width: 60px; height: 60px; border-radius: 16px; background: var(--surface2); border: 1px solid var(--border); display: grid; place-items: center; flex: none; }
+.side-btn:disabled { opacity: .4; }
+.controls .secondary { width: auto; padding: 0 18px; height: 60px; font-size: 16px; font-weight: 600; flex: none; }
+.controls .primary { flex: 1; height: 60px; }
+.done { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: calc(var(--st) + 20px) 24px calc(var(--sb) + 20px); text-align: center; }
+.done-icon { width: 96px; height: 96px; border-radius: 48px; background: var(--accent); color: var(--on-accent); display: grid; place-items: center; }
+.done-icon svg.i { width: 56px; height: 56px; stroke-width: 2.5; }
+.done h1 { font-size: 30px; }
+.stats { display: flex; gap: 12px; width: 100%; margin: 10px 0; }
+.stat { flex: 1; padding: 16px; border-radius: 16px; background: var(--surface); }
+.stat b { display: block; font-size: 28px; font-variant-numeric: tabular-nums; }
+.stat span { color: var(--muted); font-size: 13px; }
+
+/* Ustawienia */
+.section { color: var(--muted); font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: .5px; margin: 20px 0 8px; }
+.box { background: var(--surface); border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+.box p { margin: 0; font-size: 15px; line-height: 22px; }
+.box .muted { color: var(--muted); font-size: 14px; }
+.note { color: var(--muted); font-size: 13px; padding: 8px 4px 0; }
+.switch-row { display: flex; align-items: center; gap: 12px; }
+.switch-row span { flex: 1; font-size: 15px; }
+.switch { width: 52px; height: 32px; border-radius: 16px; background: var(--surface3); position: relative; flex: none; transition: background .15s; }
+.switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 26px; height: 26px; border-radius: 13px; background: var(--text); transition: transform .15s; }
+.switch.on { background: var(--accent); }
+.switch.on::after { transform: translateX(20px); }
+
+.toast { position: fixed; left: 20px; right: 20px; bottom: calc(var(--tabbar) + 16px); z-index: 30; background: var(--surface3); border: 1px solid var(--border-strong); border-radius: 14px; padding: 12px 14px; display: flex; align-items: center; gap: 12px; font-size: 14px; }
+.toast button { color: var(--accent); font-weight: 700; }
+.spin { width: 20px; height: 20px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: sp .7s linear infinite; }
+@keyframes sp { to { transform: rotate(360deg); } }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<nav class="tabbar hidden" id="tabbar">
+  <a href="#/" data-tab="ex"><svg class="i"><use href="#i-list"/></svg>Ćwiczenia</a>
+  <a href="#/plans" data-tab="plans"><svg class="i"><use href="#i-clip"/></svg>Plany</a>
+  <a href="#/settings" data-tab="settings"><svg class="i"><use href="#i-gear"/></svg>Ustawienia</a>
+</nav>
+<div id="overlay"></div>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-list" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/></symbol>
+  <symbol id="i-clip" viewBox="0 0 24 24"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M9 10h6M9 14h6M9 18h3"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1A1.7 1.7 0 0 0 9 19.4a1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1A1.7 1.7 0 0 0 4.6 9a1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></symbol>
+  <symbol id="i-chev" viewBox="0 0 24 24"><path d="M9 18l6-6-6-6"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z" fill="currentColor"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></symbol>
+  <symbol id="i-prev" viewBox="0 0 24 24"><path d="M11 18l-7-6 7-6zM20 18l-7-6 7-6z" fill="currentColor"/></symbol>
+  <symbol id="i-next" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7"/></symbol>
+  <symbol id="i-drag" viewBox="0 0 24 24"><path d="M5 8h14M5 12h14M5 16h14"/></symbol>
+  <symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 9"/></symbol>
+  <symbol id="i-video" viewBox="0 0 24 24"><rect x="3" y="6" width="13" height="12" rx="2"/><path d="M16 10l5-3v10l-5-3"/></symbol>
+  <symbol id="i-body" viewBox="0 0 24 24"><circle cx="12" cy="4.5" r="2"/><path d="M12 7.5v7M12 9.5l-5-2M12 9.5l5-2M12 14.5l-3.5 6M12 14.5l3.5 6"/></symbol>
+  <symbol id="i-playc" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M10 8.5l5 3.5-5 3.5z"/></symbol>
+  <symbol id="i-share" viewBox="0 0 24 24"><path d="M12 3v12M8 7l4-4 4 4M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 3v12M8 11l4 4 4-4M5 21h14"/></symbol>
+</svg>
+
+<script>
+'use strict';
+
+/* Stałe i formatowanie */
+
+const TYPE_ORDER = ['mobility', 'strength', 'stretch'];
+const TYPE_META = {
+  mobility: { label: 'Mobilność', fg: '#6FE3CB', bg: '#14332D' },
+  strength: { label: 'Wzmacnianie', fg: '#F5B861', bg: '#3A2A12' },
+  stretch: { label: 'Rozciąganie', fg: '#B9A6FF', bg: '#2A2145' },
+};
+const MODE_OPTIONS = [{ value: 'time', label: 'Czas' }, { value: 'reps', label: 'Powtórzenia' }];
+const STEP = { time: 5, reps: 1 };
+const MIN = { time: 5, reps: 1 };
+const MAX = { time: 3600, reps: 999 };
+const DEFAULT_AMOUNT = { time: 30, reps: 10 };
+const SECONDS_PER_REP = 3;
+const READY_SECONDS = 3;
+
+const $ = (sel, root = document) => root.querySelector(sel);
+const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const icon = (name) => `<svg class="i"><use href="#i-${name}"/></svg>`;
+const clamp = (mode, v, lo = MIN[mode]) => Math.min(MAX[mode], Math.max(lo, Math.round(v)));
+const tagHtml = (type) => { const m = TYPE_META[type]; return `<span class="tag" style="color:${m.fg};background:${m.bg}">${m.label}</span>`; };
+
+function plural(n, one, few, many) {
+  if (n === 1) return one;
+  const l = n % 10, l2 = n % 100;
+  return l >= 2 && l <= 4 && (l2 < 12 || l2 > 14) ? few : many;
+}
+const exerciseWord = (n) => plural(n, 'ćwiczenie', 'ćwiczenia', 'ćwiczeń');
+const planWord = (n) => plural(n, 'plan', 'plany', 'planów');
+
+function formatSeconds(t) {
+  if (t < 60) return `${t} s`;
+  return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')} min`;
+}
+function formatDuration(t) {
+  if (t <= 0) return '0 min';
+  if (t < 60) return `około ${t} s`;
+  return `około ${Math.round(t / 60)} min`;
+}
+const formatAmount = (mode, amount) => (mode === 'time' ? formatSeconds(amount) : `${amount} powt.`);
+function formatClock(ms) {
+  const t = Math.ceil(ms / 1000);
+  return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`;
+}
+function estimateSeconds(items, rest) {
+  const work = items.reduce((s, i) => s + (i.mode === 'time' ? i.amount : i.amount * SECONDS_PER_REP), 0);
+  return work + Math.max(0, items.length - 1) * rest;
+}
+const errMsg = (e) => (e instanceof Error ? e.message : String(e));
+
+/* Baza IndexedDB
+   Nazwa bazy jest unikalna, bo wszystkie aplikacje na twojlogin.github.io dzielą jedną domenę. */
+
+const DB_NAME = 'mobility-planner';
+const STORES = ['exercises', 'plans', 'plan_items', 'media'];
+let dbPromise = null;
+
+function openDB() {
+  if (!dbPromise) {
+    dbPromise = new Promise((resolve, reject) => {
+      const r = indexedDB.open(DB_NAME, 1);
+      r.onupgradeneeded = () => {
+        const d = r.result;
+        d.createObjectStore('exercises', { keyPath: 'id', autoIncrement: true });
+        d.createObjectStore('plans', { keyPath: 'id', autoIncrement: true });
+        const pi = d.createObjectStore('plan_items', { keyPath: 'id', autoIncrement: true });
+        pi.createIndex('plan_id', 'plan_id');
+        pi.createIndex('exercise_id', 'exercise_id');
+        d.createObjectStore('media'); // klucz: nazwa pliku, wartość: { buf, type }
+      };
+      r.onsuccess = () => resolve(r.result);
+      r.onerror = () => reject(r.error);
+    });
+  }
+  return dbPromise;
+}
+
+const req = (r) => new Promise((resolve, reject) => { r.onsuccess = () => resolve(r.result); r.onerror = () => reject(r.error); });
+
+/** Transakcja: fn dostaje obiekt { store(name) }. W środku czekamy tylko na żądania IndexedDB. */
+async function tx(stores, mode, fn) {
+  const d = await openDB();
+  return new Promise((resolve, reject) => {
+    const t = d.transaction(stores, mode);
+    let result;
+    t.oncomplete = () => resolve(result);
+    t.onerror = () => reject(t.error);
+    t.onabort = () => reject(t.error || new Error('Transakcja przerwana'));
+    Promise.resolve()
+      .then(() => fn({ store: (n) => t.objectStore(n) }))
+      .then((v) => { result = v; })
+      .catch((e) => { try { t.abort(); } catch {} reject(e); });
+  });
+}
+
+const DB = {
+  async listExercises() {
+    const all = await tx(['exercises'], 'readonly', (t) => req(t.store('exercises').getAll()));
+    return all.sort((a, b) => a.name.localeCompare(b.name, 'pl', { sensitivity: 'base' }));
+  },
+  getExercise: (id) => tx(['exercises'], 'readonly', (t) => req(t.store('exercises').get(id))),
+  async createExercise(e) {
+    const now = Date.now();
+    return tx(['exercises'], 'readwrite', (t) => req(t.store('exercises').add({ ...e, created_at: now, updated_at: now })));
+  },
+  updateExercise(id, e) {
+    return tx(['exercises'], 'readwrite', async (t) => {
+      const s = t.store('exercises');
+      const old = await req(s.get(id));
+      if (old) await req(s.put({ ...old, ...e, id, updated_at: Date.now() }));
+    });
+  },
+  deleteExercise(id) {
+    return tx(['exercises', 'plan_items'], 'readwrite', async (t) => {
+      await req(t.store('exercises').delete(id));
+      const keys = await req(t.store('plan_items').index('exercise_id').getAllKeys(id));
+      for (const k of keys) await req(t.store('plan_items').delete(k));
+    });
+  },
+  async countPlansUsingExercise(id) {
+    const items = await tx(['plan_items'], 'readonly', (t) => req(t.store('plan_items').index('exercise_id').getAll(id)));
+    return new Set(items.map((i) => i.plan_id)).size;
+  },
+
+  async listPlans() {
+    const [plans, items] = await tx(['plans', 'plan_items'], 'readonly', (t) =>
+      Promise.all([req(t.store('plans').getAll()), req(t.store('plan_items').getAll())]));
+    return plans
+      .sort((a, b) => b.updated_at - a.updated_at)
+      .map((p) => {
+        const own = items.filter((i) => i.plan_id === p.id);
+        return { ...p, item_count: own.length, est_seconds: estimateSeconds(own, p.rest_seconds) };
+      });
+  },
+  getPlan: (id) => tx(['plans'], 'readonly', (t) => req(t.store('plans').get(id))),
+  createPlan(name) {
+    const now = Date.now();
+    return tx(['plans'], 'readwrite', (t) => req(t.store('plans').add({ name, rest_seconds: 5, created_at: now, updated_at: now })));
+  },
+  updatePlan(id, fields) {
+    return tx(['plans'], 'readwrite', async (t) => {
+      const s = t.store('plans');
+      const p = await req(s.get(id));
+      if (p) await req(s.put({ ...p, ...fields, updated_at: Date.now() }));
+    });
+  },
+  deletePlan(id) {
+    return tx(['plans', 'plan_items'], 'readwrite', async (t) => {
+      await req(t.store('plans').delete(id));
+      const keys = await req(t.store('plan_items').index('plan_id').getAllKeys(id));
+      for (const k of keys) await req(t.store('plan_items').delete(k));
+    });
+  },
+  duplicatePlan(id) {
+    return tx(['plans', 'plan_items'], 'readwrite', async (t) => {
+      const p = await req(t.store('plans').get(id));
+      if (!p) return null;
+      const now = Date.now();
+      const newId = await req(t.store('plans').add({ name: `${p.name} (kopia)`, rest_seconds: p.rest_seconds, created_at: now, updated_at: now }));
+      const items = await req(t.store('plan_items').index('plan_id').getAll(id));
+      for (const i of items) {
+        await req(t.store('plan_items').add({ plan_id: newId, exercise_id: i.exercise_id, position: i.position, mode: i.mode, amount: i.amount }));
+      }
+      return newId;
+    });
+  },
+  async listPlanItems(planId) {
+    const [items, exercises] = await tx(['plan_items', 'exercises'], 'readonly', (t) =>
+      Promise.all([req(t.store('plan_items').index('plan_id').getAll(planId)), req(t.store('exercises').getAll())]));
+    const byId = new Map(exercises.map((e) => [e.id, e]));
+    return items
+      .filter((i) => byId.has(i.exercise_id))
+      .sort((a, b) => a.position - b.position)
+      .map((i) => {
+        const e = byId.get(i.exercise_id);
+        return { ...i, name: e.name, description: e.description, type: e.type, media_file: e.media_file, media_kind: e.media_kind };
+      });
+  },
+  addPlanItems(planId, exerciseIds) {
+    return tx(['plans', 'plan_items', 'exercises'], 'readwrite', async (t) => {
+      const existing = await req(t.store('plan_items').index('plan_id').getAll(planId));
+      let pos = existing.reduce((m, i) => Math.max(m, i.position), -1) + 1;
+      for (const exId of exerciseIds) {
+        const e = await req(t.store('exercises').get(exId));
+        if (!e) continue;
+        await req(t.store('plan_items').add({ plan_id: planId, exercise_id: exId, position: pos++, mode: e.mode, amount: e.amount }));
+      }
+      const p = await req(t.store('plans').get(planId));
+      if (p) await req(t.store('plans').put({ ...p, updated_at: Date.now() }));
+    });
+  },
+  updatePlanItem(itemId, mode, amount) {
+    return tx(['plan_items'], 'readwrite', async (t) => {
+      const i = await req(t.store('plan_items').get(itemId));
+      if (i) await req(t.store('plan_items').put({ ...i, mode, amount }));
+    });
+  },
+  removePlanItem: (itemId) => tx(['plan_items'], 'readwrite', (t) => req(t.store('plan_items').delete(itemId))),
+  reorderPlanItems(orderedIds) {
+    return tx(['plan_items'], 'readwrite', async (t) => {
+      for (let p = 0; p < orderedIds.length; p++) {
+        const i = await req(t.store('plan_items').get(orderedIds[p]));
+        if (i) await req(t.store('plan_items').put({ ...i, position: p }));
+      }
+    });
+  },
+  async stats() {
+    const [ex, plans] = await tx(['exercises', 'plans'], 'readonly', (t) =>
+      Promise.all([req(t.store('exercises').getAll()), req(t.store('plans').count())]));
+    return { exercises: ex.length, plans, media: ex.filter((e) => e.media_file).length };
+  },
+};
+
+/* Media: GIF-y i filmy jako dane binarne w IndexedDB */
+
+const mediaUrls = new Map();
+
+async function saveMedia(file, ext) {
+  const name = `${crypto.randomUUID()}.${ext}`;
+  const buf = await file.arrayBuffer(); // ArrayBuffer zamiast Blob: Safari zapisuje go niezawodnie
+  await tx(['media'], 'readwrite', (t) => req(t.store('media').put({ buf, type: file.type || '' }, name)));
+  return name;
+}
+async function deleteMedia(name) {
+  if (!name) return;
+  forgetUrl(name);
+  await tx(['media'], 'readwrite', (t) => req(t.store('media').delete(name))).catch(() => {});
+}
+function forgetUrl(name) {
+  const u = mediaUrls.get(name);
+  if (u) { URL.revokeObjectURL(u); mediaUrls.delete(name); }
+}
+async function mediaUrl(name) {
+  if (!name) return null;
+  if (mediaUrls.has(name)) return mediaUrls.get(name);
+  const rec = await tx(['media'], 'readonly', (t) => req(t.store('media').get(name)));
+  if (!rec) return null;
+  const url = URL.createObjectURL(new Blob([rec.buf], { type: rec.type || guessType(name) }));
+  mediaUrls.set(name, url);
+  return url;
+}
+function guessType(name) {
+  const ext = name.split('.').pop().toLowerCase();
+  return { gif: 'image/gif', jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', heic: 'image/heic', mp4: 'video/mp4', mov: 'video/quicktime', m4v: 'video/mp4' }[ext] || '';
+}
+function extensionOf(file, kind) {
+  const m = /\.([a-zA-Z0-9]{2,5})$/.exec(file.name || '');
+  if (m) return m[1].toLowerCase();
+  if (file.type === 'image/gif') return 'gif';
+  return kind === 'video' ? 'mp4' : 'jpg';
+}
+function mediaTag(url, kind) {
+  if (!url) return null;
+  return kind === 'video'
+    ? `<video src="${url}" autoplay muted loop playsinline webkit-playsinline disablepictureinpicture></video>`
+    : `<img src="${url}" alt="">`;
+}
+function pickFile(accept) {
+  return new Promise((resolve) => {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = accept;
+    input.onchange = () => resolve(input.files?.[0] || null);
+    input.click();
+  });
+}
+
+/* ZIP: zapis (bez kompresji) i odczyt (bez kompresji albo deflate), bez zewnętrznych bibliotek.
+   Format zgodny z kopią z wersji na AltStore: data.json + media/<plik>. */
+
+const CRC_TABLE = (() => {
+  const t = new Uint32Array(256);
+  for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; }
+  return t;
+})();
+function crc32(bytes) {
+  let c = 0xFFFFFFFF;
+  for (let i = 0; i < bytes.length; i++) c = CRC_TABLE[(c ^ bytes[i]) & 0xFF] ^ (c >>> 8);
+  return (c ^ 0xFFFFFFFF) >>> 0;
+}
+
+function makeZip(entries) {
+  const enc = new TextEncoder();
+  const parts = [], central = [];
+  let offset = 0;
+  const d = new Date();
+  const dosTime = (d.getHours() << 11) | (d.getMinutes() << 5) | (d.getSeconds() >> 1);
+  const dosDate = ((d.getFullYear() - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate();
+  for (const { name, data } of entries) {
+    const nb = enc.encode(name), crc = crc32(data), size = data.length;
+    const lh = new DataView(new ArrayBuffer(30));
+    lh.setUint32(0, 0x04034b50, true); lh.setUint16(4, 20, true); lh.setUint16(6, 0x0800, true);
+    lh.setUint16(8, 0, true); lh.setUint16(10, dosTime, true); lh.setUint16(12, dosDate, true);
+    lh.setUint32(14, crc, true); lh.setUint32(18, size, true); lh.setUint32(22, size, true);
+    lh.setUint16(26, nb.length, true); lh.setUint16(28, 0, true);
+    parts.push(lh.buffer, nb, data);
+    const ch = new DataView(new ArrayBuffer(46));
+    ch.setUint32(0, 0x02014b50, true); ch.setUint16(4, 20, true); ch.setUint16(6, 20, true); ch.setUint16(8, 0x0800, true);
+    ch.setUint16(10, 0, true); ch.setUint16(12, dosTime, true); ch.setUint16(14, dosDate, true);
+    ch.setUint32(16, crc, true); ch.setUint32(20, size, true); ch.setUint32(24, size, true);
+    ch.setUint16(28, nb.length, true); ch.setUint32(42, offset, true);
+    central.push(ch.buffer, nb);
+    offset += 30 + nb.length + size;
+  }
+  const cdSize = central.reduce((s, p) => s + (p.byteLength ?? p.length), 0);
+  const end = new DataView(new ArrayBuffer(22));
+  end.setUint32(0, 0x06054b50, true); end.setUint16(8, entries.length, true); end.setUint16(10, entries.length, true);
+  end.setUint32(12, cdSize, true); end.setUint32(16, offset, true);
+  return new Blob([...parts, ...central, end.buffer], { type: 'application/zip' });
+}
+
+async function readZip(buffer) {
+  const u8 = new Uint8Array(buffer), dv = new DataView(buffer);
+  let eocd = -1;
+  for (let i = u8.length - 22; i >= Math.max(0, u8.length - 65557); i--) {
+    if (dv.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+  }
+  if (eocd < 0) throw new Error('To nie jest prawidłowy plik .zip.');
+  const count = dv.getUint16(eocd + 10, true);
+  let p = dv.getUint32(eocd + 16, true);
+  const dec = new TextDecoder();
+  const out = {};
+  for (let n = 0; n < count; n++) {
+    if (dv.getUint32(p, true) !== 0x02014b50) throw new Error('Uszkodzony plik .zip.');
+    const method = dv.getUint16(p + 10, true);
+    const csize = dv.getUint32(p + 20, true);
+    const nlen = dv.getUint16(p + 28, true), xlen = dv.getUint16(p + 30, true), clen = dv.getUint16(p + 32, true);
+    const local = dv.getUint32(p + 42, true);
+    const name = dec.decode(u8.subarray(p + 46, p + 46 + nlen));
+    p += 46 + nlen + xlen + clen;
+    if (name.endsWith('/')) continue;
+    const start = local + 30 + dv.getUint16(local + 26, true) + dv.getUint16(local + 28, true);
+    const raw = u8.subarray(start, start + csize);
+    if (method === 0) out[name] = raw.slice();
+    else if (method === 8) {
+      const stream = new Blob([raw]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+      out[name] = new Uint8Array(await new Response(stream).arrayBuffer());
+    } else throw new Error(`Nieobsługiwana kompresja w pliku ${name}.`);
+  }
+  return out;
+}
+
+/* Kopia zapasowa */
+
+const BACKUP_FORMAT = 'mobility-planner-backup';
+const BACKUP_VERSION = 1;
+const isSafeName = (n) => /^[A-Za-z0-9._-]+$/.test(n) && !n.startsWith('.');
+const describe = (s) => `${s.exercises} ${exerciseWord(s.exercises)}, ${s.plans} ${planWord(s.plans)}`;
+function stamp(d = new Date()) {
+  const p = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}`;
+}
+
+async function exportBackup() {
+  const [exercises, plans, plan_items, media] = await tx(STORES, 'readonly', (t) => Promise.all([
+    req(t.store('exercises').getAll()), req(t.store('plans').getAll()), req(t.store('plan_items').getAll()),
+    (async () => {
+      const keys = await req(t.store('media').getAllKeys());
+      const vals = await req(t.store('media').getAll());
+      return keys.map((k, i) => [k, vals[i]]);
+    })(),
+  ]));
+  const data = { format: BACKUP_FORMAT, version: BACKUP_VERSION, created_at: Date.now(), exercises, plans, plan_items };
+  const used = new Set(exercises.map((e) => e.media_file).filter(Boolean));
+  const entries = [{ name: 'data.json', data: new TextEncoder().encode(JSON.stringify(data)) }];
+  for (const [name, rec] of media) if (used.has(name)) entries.push({ name: `media/${name}`, data: new Uint8Array(rec.buf) });
+  const blob = makeZip(entries);
+  return { file: new File([blob], `mobility-planner_${stamp()}.zip`, { type: 'application/zip' }), stats: { exercises: exercises.length, plans: plans.length, media: entries.length - 1 } };
+}
+
+async function parseBackup(file) {
+  const entries = await readZip(await file.arrayBuffer());
+  const json = entries['data.json'];
+  if (!json) throw new Error('W pliku brakuje data.json. To nie jest kopia z Mobility Planner.');
+  let data;
+  try { data = JSON.parse(new TextDecoder().decode(json)); } catch { throw new Error('Plik data.json jest uszkodzony.'); }
+  if (data.format !== BACKUP_FORMAT) throw new Error('To nie jest kopia z Mobility Planner.');
+  if (data.version > BACKUP_VERSION) throw new Error('Kopia pochodzi z nowszej wersji aplikacji.');
+  if (!Array.isArray(data.exercises) || !Array.isArray(data.plans) || !Array.isArray(data.plan_items)) throw new Error('Kopia jest niekompletna.');
+  const media = {};
+  for (const [path, bytes] of Object.entries(entries)) {
+    if (!path.startsWith('media/')) continue;
+    const name = path.slice(6);
+    if (name && isSafeName(name)) media[name] = bytes;
+  }
+  return { data, media, stats: { exercises: data.exercises.length, plans: data.plans.length, media: Object.keys(media).length } };
+}
+
+/** Zastępuje całą bazę i media w jednej transakcji: albo wszystko, albo nic. */
+async function restoreBackup({ data, media }) {
+  await tx(STORES, 'readwrite', async (t) => {
+    for (const s of STORES) await req(t.store(s).clear());
+    for (const [name, bytes] of Object.entries(media)) {
+      await req(t.store('media').put({ buf: bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength), type: guessType(name) }, name));
+    }
+    for (const e of data.exercises) {
+      const file = e.media_file && media[e.media_file] ? e.media_file : null;
+      await req(t.store('exercises').put({
+        id: e.id, name: e.name, description: e.description ?? '', type: e.type, mode: e.mode, amount: e.amount,
+        media_file: file, media_kind: file ? e.media_kind : null, created_at: e.created_at, updated_at: e.updated_at,
+      }));
+    }
+    for (const p of data.plans) {
+      await req(t.store('plans').put({ id: p.id, name: p.name, rest_seconds: p.rest_seconds, created_at: p.created_at, updated_at: p.updated_at }));
+    }
+    for (const i of data.plan_items) {
+      await req(t.store('plan_items').put({ id: i.id, plan_id: i.plan_id, exercise_id: i.exercise_id, position: i.position, mode: i.mode, amount: i.amount }));
+    }
+  });
+  for (const name of [...mediaUrls.keys()]) forgetUrl(name);
+}
+
+/* Ustawienia lokalne */
+
+const prefs = {
+  get sound() { try { return localStorage.getItem('mp.sound') !== '0'; } catch { return true; } },
+  set sound(v) { try { localStorage.setItem('mp.sound', v ? '1' : '0'); } catch {} },
+};
+
+/* Dźwięk zamiast wibracji (iPhone nie pozwala stronom wibrować) */
+
+let audioCtx = null;
+function unlockAudio() {
+  if (!prefs.sound) return;
+  try {
+    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+  } catch {}
+}
+function beep(freq = 880, ms = 120) {
+  if (!prefs.sound || !audioCtx) return;
+  try {
+    const o = audioCtx.createOscillator(), g = audioCtx.createGain(), t = audioCtx.currentTime;
+    o.frequency.value = freq; o.type = 'sine';
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.35, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + ms / 1000);
+    o.connect(g).connect(audioCtx.destination); o.start(t); o.stop(t + ms / 1000 + 0.02);
+  } catch {}
+}
+const tapLight = () => beep(880, 110);
+const tapSuccess = () => { beep(1175, 140); setTimeout(() => beep(1568, 200), 150); };
+
+/* Blokada wygaszania ekranu podczas treningu */
+
+let wakeLock = null;
+async function keepAwake(on) {
+  try {
+    if (on && 'wakeLock' in navigator && document.visibilityState === 'visible') wakeLock = await navigator.wakeLock.request('screen');
+    else if (!on && wakeLock) { await wakeLock.release(); wakeLock = null; }
+  } catch {}
+}
+
+/* Wspólne elementy UI */
+
+const app = $('#app');
+const overlay = $('#overlay');
+let cleanup = null; // sprzątanie bieżącego ekranu (timery, blokada ekranu)
+
+function segHtml(options, value, attr) {
+  return `<div class="seg" role="group">${options.map((o) =>
+    `<button type="button" data-${attr}="${o.value}" class="${o.value === value ? 'on' : ''}" aria-pressed="${o.value === value}">${o.label}</button>`).join('')}</div>`;
+}
+function bindSeg(root, attr, onChange) {
+  $$(`[data-${attr}]`, root).forEach((b) => b.addEventListener('click', () => {
+    $$(`[data-${attr}]`, root).forEach((x) => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', x === b); });
+    onChange(b.dataset[attr]);
+  }));
+}
+
+/** Stepper -/+ z polem liczbowym. get/set operują na liczbie. */
+function stepperHtml(id) {
+  return `<div class="stepper" id="${id}">
+    <button type="button" class="step-btn" data-d="-1" aria-label="Zmniejsz">${icon('minus')}</button>
+    <div class="amount"><input inputmode="numeric" pattern="[0-9]*" maxlength="4" aria-label="Wartość"><span></span></div>
+    <button type="button" class="step-btn" data-d="1" aria-label="Zwiększ">${icon('plus')}</button></div>`;
+}
+function bindStepper(el, state) {
+  // state: { mode, value, onChange }
+  const input = $('input', el), unit = $('span', el);
+  const sync = () => { input.value = String(state.value); unit.textContent = state.mode === 'time' ? 's' : 'powt.'; };
+  const set = (v) => { state.value = clamp(state.mode, v); sync(); state.onChange?.(state.value); };
+  $$('[data-d]', el).forEach((b) => b.addEventListener('click', () => set(state.value + Number(b.dataset.d) * STEP[state.mode])));
+  input.addEventListener('input', () => { input.value = input.value.replace(/[^0-9]/g, ''); });
+  input.addEventListener('change', () => { const n = Number(input.value); if (input.value === '' || Number.isNaN(n)) sync(); else set(n); });
+  input.addEventListener('focus', () => input.select());
+  sync();
+  return { sync, set };
+}
+
+function showTabs(which) {
+  const bar = $('#tabbar');
+  bar.classList.toggle('hidden', !which);
+  $$('a', bar).forEach((a) => a.classList.toggle('on', a.dataset.tab === which));
+}
+
+function back(fallback = '#/') {
+  if (history.length > 1 && sessionStorage.getItem('mp.nav') === '1') history.back();
+  else location.replace(fallback);
+}
+function go(hash) { sessionStorage.setItem('mp.nav', '1'); location.hash = hash; }
+
+function toast(html, ms = 4000) {
+  const el = document.createElement('div');
+  el.className = 'toast';
+  el.innerHTML = html;
+  document.body.appendChild(el);
+  if (ms) setTimeout(() => el.remove(), ms);
+  return el;
+}
+
+/* Ekran: Ćwiczenia */
+
+const exState = { query: '', filter: 'all' };
+
+async function screenExercises() {
+  showTabs('ex');
+  const items = await DB.listExercises();
+  app.innerHTML = `<div class="screen">
+    <h1>Ćwiczenia</h1>
+    <p class="sub">${items.length} ${exerciseWord(items.length)} w bazie</p>
+    <label class="search">${icon('search')}<input type="search" id="q" placeholder="Szukaj ćwiczenia" autocomplete="off" autocorrect="off" value="${esc(exState.query)}"></label>
+    <div class="chips">${['all', ...TYPE_ORDER].map((f) =>
+      `<button class="chip ${f === exState.filter ? 'on' : ''}" data-f="${f}">${f === 'all' ? 'Wszystkie' : TYPE_META[f].label}</button>`).join('')}</div>
+    <div class="list" id="list"></div>
+  </div>
+  <button class="fab" id="add" aria-label="Dodaj ćwiczenie">${icon('plus')}</button>`;
+
+  const list = $('#list');
+  const draw = async () => {
+    const q = exState.query.trim().toLocaleLowerCase('pl');
+    const visible = items.filter((e) => (exState.filter === 'all' || e.type === exState.filter) && (!q || e.name.toLocaleLowerCase('pl').includes(q)));
+    if (!visible.length) {
+      list.innerHTML = `<div class="empty">${icon('body')}<span>${items.length === 0 ? 'Baza jest pusta. Dodaj pierwsze ćwiczenie przyciskiem +.' : 'Nic nie pasuje do wyszukiwania.'}</span></div>`;
+      return;
+    }
+    list.innerHTML = visible.map((e) => {
+      const mediaLabel = e.media_kind === 'video' ? 'Wideo' : e.media_kind === 'image' ? 'GIF' : null;
+      return `<button class="row" data-id="${e.id}">
+        <span class="thumb" data-media="${esc(e.media_kind === 'image' ? e.media_file || '' : '')}">${icon(e.media_kind === 'video' ? 'playc' : 'body')}</span>
+        <span class="grow"><span class="name">${esc(e.name)}</span>
+        <span class="meta">${tagHtml(e.type)}<span>${mediaLabel ? mediaLabel + ' · ' : ''}${formatAmount(e.mode, e.amount)}</span></span></span></button>`;
+    }).join('');
+    $$('.row', list).forEach((r) => r.addEventListener('click', () => go(`#/exercise/${r.dataset.id}`)));
+    for (const t of $$('[data-media]', list)) {
+      if (!t.dataset.media) continue;
+      const url = await mediaUrl(t.dataset.media);
+      if (url) t.innerHTML = `<img src="${url}" alt="">`;
+    }
+  };
+  $('#q').addEventListener('input', (e) => { exState.query = e.target.value; draw(); });
+  $$('[data-f]').forEach((b) => b.addEventListener('click', () => {
+    exState.filter = b.dataset.f;
+    $$('[data-f]').forEach((x) => x.classList.toggle('on', x === b));
+    draw();
+  }));
+  $('#add').addEventListener('click', () => go('#/exercise/new'));
+  draw();
+}
+
+/* Ekran: formularz ćwiczenia */
+
+async function screenExercise(idParam) {
+  showTabs(null);
+  const isNew = idParam === 'new';
+  const id = isNew ? null : Number(idParam);
+  let ex = null;
+  if (!isNew) {
+    ex = await DB.getExercise(id);
+    if (!ex) { alert('Nie znaleziono ćwiczenia'); back(); return; }
+  }
+  const st = {
+    name: ex?.name ?? '', description: ex?.description ?? '', type: ex?.type ?? 'stretch', mode: ex?.mode ?? 'time',
+    amounts: { ...DEFAULT_AMOUNT, ...(ex ? { [ex.mode]: ex.amount } : {}) },
+    media: ex?.media_file && ex?.media_kind ? { source: 'stored', kind: ex.media_kind, file: ex.media_file } : null,
+  };
+  const originalFile = ex?.media_file ?? null;
+
+  app.innerHTML = `<div class="screen no-tabs">
+    <div class="topbar">
+      <button class="icon-btn" id="back" aria-label="Wstecz">${icon('back')}</button>
+      <div class="title">${isNew ? 'Nowe ćwiczenie' : 'Edytuj ćwiczenie'}</div>
+      ${isNew ? '<span class="icon-btn"></span>' : `<button class="icon-btn danger" id="del" aria-label="Usuń ćwiczenie">${icon('trash')}</button>`}
+    </div>
+    <div id="mediaArea"></div>
+    <div class="field"><label class="label" for="name">Nazwa</label>
+      <input class="input" id="name" placeholder="np. Rozciąganie łydek przy ścianie" value="${esc(st.name)}" autocomplete="off"></div>
+    <div class="field"><span class="label">Typ</span>${segHtml(TYPE_ORDER.map((t) => ({ value: t, label: TYPE_META[t].label })), st.type, 'type')}</div>
+    <div class="field"><label class="label" for="desc">Opis</label>
+      <textarea class="input" id="desc" placeholder="Jak wykonać, na co uważać">${esc(st.description)}</textarea></div>
+    <div class="field"><span class="label">Domyślnie</span>${segHtml(MODE_OPTIONS, st.mode, 'mode')}${stepperHtml('amt')}</div>
+  </div>
+  <div class="footer"><button class="btn primary" id="save">Zapisz ćwiczenie</button></div>`;
+
+  const stepState = { mode: st.mode, value: st.amounts[st.mode], onChange: (v) => { st.amounts[st.mode] = v; } };
+  const stepper = bindStepper($('#amt'), stepState);
+  bindSeg(app, 'type', (v) => { st.type = v; });
+  bindSeg(app, 'mode', (v) => { st.mode = v; stepState.mode = v; stepState.value = st.amounts[v]; stepper.sync(); });
+  $('#name').addEventListener('input', (e) => { st.name = e.target.value; });
+  $('#desc').addEventListener('input', (e) => { st.description = e.target.value; });
+  $('#back').addEventListener('click', () => back());
+
+  let pickedUrl = null;
+  const drawMedia = async () => {
+    const area = $('#mediaArea');
+    let url = null;
+    if (st.media?.source === 'picked') url = pickedUrl;
+    else if (st.media?.source === 'stored') url = await mediaUrl(st.media.file);
+    if (st.media && url) {
+      area.innerHTML = `<div class="media-box"><div class="media-preview">${mediaTag(url, st.media.kind)}</div>
+        <div class="media-actions">
+          <button class="small-btn" data-pick="image">${icon('image')}GIF / zdjęcie</button>
+          <button class="small-btn" data-pick="video">${icon('video')}Wideo</button>
+          <button class="small-btn danger" id="rmMedia">${icon('close')}Usuń</button></div></div>`;
+      $('#rmMedia').addEventListener('click', () => { st.media = null; drawMedia(); });
+    } else {
+      area.innerHTML = `<div class="pick-row">
+        <button class="pick-btn" data-pick="image">${icon('image')}<b>GIF / zdjęcie</b><small>z galerii</small></button>
+        <button class="pick-btn" data-pick="video">${icon('video')}<b>Wideo</b><small>z galerii</small></button></div>`;
+    }
+    $$('[data-pick]', area).forEach((b) => b.addEventListener('click', async () => {
+      const file = await pickFile(b.dataset.pick === 'video' ? 'video/*' : 'image/*');
+      if (!file) return;
+      const kind = file.type.startsWith('video') ? 'video' : 'image';
+      if (pickedUrl) URL.revokeObjectURL(pickedUrl);
+      pickedUrl = URL.createObjectURL(file);
+      st.media = { source: 'picked', kind, file };
+      drawMedia();
+    }));
+  };
+  drawMedia();
+
+  $('#save').addEventListener('click', async (e) => {
+    const name = st.name.trim();
+    if (!name) { alert('Podaj nazwę ćwiczenia'); return; }
+    const btn = e.currentTarget;
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spin"></span>';
+    let newFile = null;
+    try {
+      let media_file = null, media_kind = null;
+      if (st.media?.source === 'picked') {
+        newFile = await saveMedia(st.media.file, extensionOf(st.media.file, st.media.kind));
+        media_file = newFile; media_kind = st.media.kind;
+      } else if (st.media?.source === 'stored') {
+        media_file = st.media.file; media_kind = st.media.kind;
+      }
+      const input = { name, description: st.description.trim(), type: st.type, mode: st.mode, amount: st.amounts[st.mode], media_file, media_kind };
+      if (id === null) await DB.createExercise(input);
+      else await DB.updateExercise(id, input);
+      if (originalFile && originalFile !== media_file) await deleteMedia(originalFile);
+      if (pickedUrl) URL.revokeObjectURL(pickedUrl);
+      back();
+    } catch (err) {
+      if (newFile) await deleteMedia(newFile);
+      alert(`Nie udało się zapisać: ${errMsg(err)}`);
+      btn.disabled = false;
+      btn.textContent = 'Zapisz ćwiczenie';
+    }
+  });
+
+  $('#del')?.addEventListener('click', async () => {
+    const plans = await DB.countPlansUsingExercise(id);
+    const extra = plans > 0 ? ` Zostanie też usunięte z planów (${plans}).` : '';
+    if (!confirm(`Usunąć ćwiczenie?\n\nTej operacji nie da się cofnąć.${extra}`)) return;
+    try {
+      await DB.deleteExercise(id);
+      await deleteMedia(originalFile);
+      back();
+    } catch (err) { alert(`Nie udało się usunąć: ${errMsg(err)}`); }
+  });
+
+  cleanup = () => { if (pickedUrl) URL.revokeObjectURL(pickedUrl); };
+}
+
+/* Ekran: Plany */
+
+async function screenPlans() {
+  showTabs('plans');
+  const plans = await DB.listPlans();
+  app.innerHTML = `<div class="screen">
+    <h1>Plany</h1><p class="sub">Zestawy ćwiczeń do powtarzania</p>
+    <div class="list">${plans.length ? plans.map((p) => `<button class="card" data-id="${p.id}">
+      <span class="card-icon">${icon('clip')}</span>
+      <span class="grow" style="gap:4px"><span class="name" style="font-size:16px">${esc(p.name)}</span>
+      <span class="meta">${p.item_count} ${exerciseWord(p.item_count)}${p.item_count > 0 ? ` · ${formatDuration(p.est_seconds)}` : ''}</span></span>
+      <span style="color:var(--muted)">${icon('chev')}</span></button>`).join('')
+      : `<div class="empty">${icon('clip')}<span>Nie masz jeszcze planów. Utwórz pierwszy, np. „Codzienne rozciąganie”, przyciskiem +.</span></div>`}</div>
+  </div>
+  <button class="fab" id="add" aria-label="Nowy plan">${icon('plus')}</button>`;
+  $$('.card').forEach((c) => c.addEventListener('click', () => go(`#/plan/${c.dataset.id}`)));
+  $('#add').addEventListener('click', async () => {
+    try {
+      const id = await DB.createPlan('Nowy plan');
+      go(`#/plan/${id}?fresh=1`);
+    } catch (err) { alert(`Nie udało się utworzyć planu: ${errMsg(err)}`); }
+  });
+}
+
+/* Ekran: edytor planu */
+
+async function screenPlan(planId, fresh) {
+  showTabs(null);
+  let plan = await DB.getPlan(planId);
+  if (!plan) { back('#/plans'); return; }
+  let items = await DB.listPlanItems(planId);
+
+  app.innerHTML = `<div class="screen no-tabs">
+    <div class="topbar">
+      <button class="icon-btn" id="back" aria-label="Wstecz">${icon('back')}</button>
+      <div class="title"></div>
+      <button class="icon-btn" id="dup" aria-label="Duplikuj plan">${icon('copy')}</button>
+      <button class="icon-btn danger" id="del" aria-label="Usuń plan">${icon('trash')}</button>
+    </div>
+    <input class="plan-name" id="pname" value="${esc(plan.name)}" placeholder="Nazwa planu" aria-label="Nazwa planu" enterkeyhint="done">
+    <p class="sub" id="psub"></p>
+    <div class="rest-row"><span class="lbl">Przerwa między ćwiczeniami</span>
+      <button class="rest-btn" data-rest="-5" aria-label="Krótsza przerwa">${icon('minus')}</button>
+      <span class="rest-val" id="rest"></span>
+      <button class="rest-btn" data-rest="5" aria-label="Dłuższa przerwa">${icon('plus')}</button></div>
+    <p class="hint" id="hint"></p>
+    <div class="list" id="items"></div>
+    <button class="add-btn" id="addItems">${icon('plus')}Dodaj ćwiczenie z bazy</button>
+  </div>
+  <div class="footer"><button class="btn primary" id="start">${icon('play')}Start</button></div>`;
+
+  const nameInput = $('#pname');
+  const refreshHeader = () => {
+    const est = estimateSeconds(items, plan.rest_seconds);
+    $('#psub').textContent = `${items.length} ${exerciseWord(items.length)}${items.length ? ` · ${formatDuration(est)}` : ''}`;
+    $('#rest').textContent = `${plan.rest_seconds} s`;
+    $('#hint').textContent = items.length > 1 ? 'Przytrzymaj uchwyt po lewej i przeciągnij, żeby zmienić kolejność.' : '';
+    $('#start').disabled = items.length === 0;
+  };
+  const drawItems = () => {
+    $('#items').innerHTML = items.map((it, i) => `<div class="prow" data-id="${it.id}">
+      <span class="handle" aria-label="Przeciągnij, żeby zmienić kolejność">${icon('drag')}</span>
+      <span class="idx">${i + 1}</span>
+      <button class="name" data-edit="${it.id}" style="text-align:left">${esc(it.name)}</button>
+      <button class="pill" data-edit="${it.id}">${formatAmount(it.mode, it.amount)}</button></div>`).join('');
+    $$('[data-edit]').forEach((b) => b.addEventListener('click', () => openItemSheet(items.find((x) => x.id === Number(b.dataset.edit)))));
+    $$('.handle').forEach((h) => h.addEventListener('pointerdown', startDrag));
+    refreshHeader();
+  };
+
+  const saveName = async () => {
+    const n = nameInput.value.trim() || 'Bez nazwy';
+    nameInput.value = n;
+    if (n !== plan.name) { plan.name = n; await DB.updatePlan(planId, { name: n }); }
+  };
+  nameInput.addEventListener('blur', saveName);
+  nameInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') nameInput.blur(); });
+  if (fresh) {
+    history.replaceState(null, '', `#/plan/${planId}`); // po powrocie z wyboru ćwiczeń nie zaznaczaj nazwy znowu
+    nameInput.focus();
+    nameInput.select();
+  }
+
+  $$('[data-rest]').forEach((b) => b.addEventListener('click', async () => {
+    plan.rest_seconds = Math.min(120, Math.max(0, plan.rest_seconds + Number(b.dataset.rest)));
+    refreshHeader();
+    await DB.updatePlan(planId, { rest_seconds: plan.rest_seconds });
+  }));
+  $('#back').addEventListener('click', async () => { await saveName(); back('#/plans'); });
+  $('#dup').addEventListener('click', async () => {
+    await saveName();
+    const newId = await DB.duplicatePlan(planId);
+    if (newId) location.replace(`#/plan/${newId}`);
+  });
+  $('#del').addEventListener('click', async () => {
+    if (!confirm('Usunąć plan?\n\nĆwiczenia zostaną w bazie, zniknie tylko plan.')) return;
+    await DB.deletePlan(planId);
+    back('#/plans');
+  });
+  $('#addItems').addEventListener('click', async () => { await saveName(); go(`#/plan/${planId}/pick`); });
+  $('#start').addEventListener('click', async () => { await saveName(); unlockAudio(); go(`#/workout/${planId}`); });
+
+  // Przeciąganie za uchwyt (pointer events działają z palcem i myszą)
+  function startDrag(ev) {
+    ev.preventDefault();
+    const row = ev.currentTarget.closest('.prow');
+    const container = $('#items');
+    const rows = () => $$('.prow', container);
+    const startY = ev.clientY;
+    const h = row.getBoundingClientRect().height + 8;
+    let from = rows().indexOf(row), to = from;
+    row.classList.add('dragging');
+    row.setPointerCapture?.(ev.pointerId);
+    const move = (e) => {
+      const dy = e.clientY - startY;
+      to = Math.max(0, Math.min(items.length - 1, from + Math.round(dy / h)));
+      row.style.transform = `translateY(${dy}px)`;
+      rows().forEach((r, i) => {
+        if (r === row) return;
+        let shift = 0;
+        if (from < to && i > from && i <= to) shift = -h;
+        if (from > to && i >= to && i < from) shift = h;
+        r.style.transition = 'transform .15s';
+        r.style.transform = shift ? `translateY(${shift}px)` : '';
+      });
+    };
+    const end = async () => {
+      row.removeEventListener('pointermove', move);
+      row.removeEventListener('pointerup', end);
+      row.removeEventListener('pointercancel', end);
+      rows().forEach((r) => { r.style.transform = ''; r.style.transition = ''; });
+      row.classList.remove('dragging');
+      if (to !== from) {
+        const [moved] = items.splice(from, 1);
+        items.splice(to, 0, moved);
+        drawItems();
+        try { await DB.reorderPlanItems(items.map((i) => i.id)); }
+        catch (err) { alert(`Nie udało się zapisać kolejności: ${errMsg(err)}`); items = await DB.listPlanItems(planId); drawItems(); }
+      }
+    };
+    row.addEventListener('pointermove', move);
+    row.addEventListener('pointerup', end);
+    row.addEventListener('pointercancel', end);
+  }
+
+  function openItemSheet(item) {
+    if (!item) return;
+    const s = { mode: item.mode, value: item.amount };
+    overlay.innerHTML = `<div class="sheet-wrap" id="sw"><div class="sheet" role="dialog" aria-modal="true">
+      <div class="grabber"></div><h2>${esc(item.name)}</h2>
+      <p>Ustawienie tylko dla tego planu. Ćwiczenie w bazie się nie zmieni.</p>
+      ${segHtml(MODE_OPTIONS, s.mode, 'smode')}${stepperHtml('samt')}
+      <div class="sheet-btns"><button class="btn danger-outline" id="srm">${icon('trash')}Usuń z planu</button>
+      <button class="btn primary" id="ssave">Zapisz</button></div></div></div>`;
+    const stepper = bindStepper($('#samt'), s);
+    bindSeg(overlay, 'smode', (m) => { s.mode = m; s.value = m === item.mode ? item.amount : DEFAULT_AMOUNT[m]; stepper.sync(); });
+    const close = () => { overlay.innerHTML = ''; };
+    $('#sw').addEventListener('click', (e) => { if (e.target.id === 'sw') close(); });
+    $('#ssave').addEventListener('click', async () => {
+      $('#samt input').dispatchEvent(new Event('change'));
+      close();
+      item.mode = s.mode; item.amount = s.value;
+      drawItems();
+      await DB.updatePlanItem(item.id, s.mode, s.value);
+    });
+    $('#srm').addEventListener('click', async () => {
+      close();
+      items = items.filter((x) => x.id !== item.id);
+      drawItems();
+      await DB.removePlanItem(item.id);
+    });
+  }
+
+  drawItems();
+  cleanup = () => { overlay.innerHTML = ''; };
+}
+
+/* Ekran: wybór ćwiczeń do planu */
+
+async function screenPick(planId) {
+  showTabs(null);
+  const [all, inPlanItems] = await Promise.all([DB.listExercises(), DB.listPlanItems(planId)]);
+  const inPlan = new Set(inPlanItems.map((i) => i.exercise_id));
+  let selected = [], query = '';
+
+  app.innerHTML = `<div class="screen no-tabs">
+    <div class="topbar"><button class="icon-btn" id="back" aria-label="Wstecz">${icon('back')}</button>
+      <div class="title">Dodaj z bazy</div><span class="icon-btn"></span></div>
+    <label class="search" style="margin-bottom:12px">${icon('search')}<input type="search" id="q" placeholder="Szukaj ćwiczenia" autocomplete="off"></label>
+    <div class="list" id="list"></div>
+  </div>
+  <div class="footer"><button class="btn primary" id="add" disabled>Zaznacz ćwiczenia</button></div>`;
+
+  const draw = () => {
+    const q = query.trim().toLocaleLowerCase('pl');
+    const visible = q ? all.filter((e) => e.name.toLocaleLowerCase('pl').includes(q)) : all;
+    $('#list').innerHTML = visible.length ? visible.map((e) => {
+      const order = selected.indexOf(e.id);
+      const m = TYPE_META[e.type];
+      return `<button class="row ${order >= 0 ? 'sel' : ''}" data-id="${e.id}" role="checkbox" aria-checked="${order >= 0}">
+        <span class="check">${order >= 0 ? order + 1 : ''}</span>
+        <span class="grow" style="gap:4px"><span class="name">${esc(e.name)}</span>
+        <span class="meta"><span><span style="color:${m.fg}">${m.label}</span> · ${formatAmount(e.mode, e.amount)}${inPlan.has(e.id) ? ' · już w planie' : ''}</span></span></span></button>`;
+    }).join('') : `<div class="empty"><span>${all.length === 0 ? 'Baza ćwiczeń jest pusta. Najpierw dodaj ćwiczenia w zakładce Ćwiczenia.' : 'Nic nie pasuje.'}</span></div>`;
+    $$('#list .row').forEach((r) => r.addEventListener('click', () => {
+      const id = Number(r.dataset.id);
+      selected = selected.includes(id) ? selected.filter((x) => x !== id) : [...selected, id];
+      draw();
+    }));
+    const btn = $('#add');
+    btn.disabled = selected.length === 0;
+    btn.textContent = selected.length ? `Dodaj ${selected.length} ${exerciseWord(selected.length)}` : 'Zaznacz ćwiczenia';
+  };
+  $('#q').addEventListener('input', (e) => { query = e.target.value; draw(); });
+  $('#back').addEventListener('click', () => back(`#/plan/${planId}`));
+  $('#add').addEventListener('click', async (e) => {
+    const btn = e.currentTarget; // po await currentTarget jest już pusty
+    btn.disabled = true;
+    try { await DB.addPlanItems(planId, selected); back(`#/plan/${planId}`); }
+    catch (err) { btn.disabled = false; alert(`Nie udało się dodać: ${errMsg(err)}`); }
+  });
+  draw();
+}
+
+/* Ekran: trening */
+
+async function screenWorkout(planId) {
+  showTabs(null);
+  const [plan, items] = await Promise.all([DB.getPlan(planId), DB.listPlanItems(planId)]);
+  if (!plan || !items.length) { back(`#/plan/${planId}`); return; }
+
+  const RING = 168, STROKE = 10, R = (RING - STROKE) / 2, C = 2 * Math.PI * R;
+  let phase = { kind: 'ready' }, endAt = null, remainingMs = 0, durationMs = 0, paused = false, reps = 0, lastBeep = null;
+  const startedAt = Date.now();
+
+  const phaseSeconds = (p) => {
+    if (p.kind === 'ready') return READY_SECONDS;
+    if (p.kind === 'rest') return plan.rest_seconds;
+    if (p.kind === 'exercise') { const it = items[p.index]; return it && it.mode === 'time' ? it.amount : null; }
+    return null;
+  };
+  const nextPhase = (p) => {
+    if (p.kind === 'ready') return { kind: 'exercise', index: 0 };
+    if (p.kind === 'rest') return { kind: 'exercise', index: p.index };
+    if (p.kind === 'exercise') {
+      if (p.index >= items.length - 1) return { kind: 'done' };
+      return plan.rest_seconds > 0 ? { kind: 'rest', index: p.index + 1 } : { kind: 'exercise', index: p.index + 1 };
+    }
+    return p;
+  };
+  const enter = (p) => {
+    phase = p; reps = 0; paused = false; lastBeep = null;
+    const sec = phaseSeconds(p);
+    if (sec !== null && sec > 0) { durationMs = remainingMs = sec * 1000; endAt = Date.now() + durationMs; }
+    else { endAt = null; durationMs = remainingMs = 0; }
+    render();
+  };
+  const goNext = () => enter(nextPhase(phase));
+  const goPrev = () => { if (phase.kind === 'exercise' || phase.kind === 'rest') enter({ kind: 'exercise', index: Math.max(0, phase.index - 1) }); };
+  const togglePause = () => {
+    if (endAt === null && !paused) return;
+    if (paused) { endAt = Date.now() + remainingMs; paused = false; } else { endAt = null; paused = true; }
+    updateTimer();
+    const b = $('#pause');
+    if (b) b.innerHTML = `${icon(paused ? 'play' : 'pause')}${paused ? 'Wznów' : 'Pauza'}`;
+  };
+
+  function updateTimer() {
+    const ring = $('#ringArc');
+    if (!ring) return;
+    const progress = durationMs > 0 ? remainingMs / durationMs : 0;
+    ring.setAttribute('stroke-dashoffset', String(C * (1 - progress)));
+    ring.setAttribute('stroke', paused ? 'var(--muted)' : 'var(--accent)');
+    $('#ringT').textContent = formatClock(remainingMs);
+    $('#ringS').textContent = paused ? 'pauza' : `z ${formatClock(durationMs)}`;
+  }
+
+  async function render() {
+    if (phase.kind === 'done') {
+      keepAwake(false);
+      app.innerHTML = `<div class="done">
+        <div class="done-icon">${icon('check')}</div><h1>Plan ukończony</h1>
+        <div class="sub" style="font-size:16px">${esc(plan.name)}</div>
+        <div class="stats"><div class="stat"><b>${items.length}</b><span>Ćwiczenia</span></div>
+        <div class="stat"><b>${formatClock(Date.now() - startedAt)}</b><span>Czas</span></div></div>
+        <button class="btn primary" id="finish">Zakończ</button></div>`;
+      $('#finish').addEventListener('click', () => back(`#/plan/${planId}`));
+      return;
+    }
+    const idx = phase.kind === 'ready' ? 0 : phase.index;
+    const cur = items[idx];
+    const isEx = phase.kind === 'exercise';
+    const isReps = isEx && cur.mode === 'reps';
+    const following = isEx ? items[idx + 1] : null;
+    const label = phase.kind === 'ready' ? 'Przygotuj się' : phase.kind === 'rest' ? 'Przerwa' : null;
+    const prevDisabled = phase.kind === 'ready' || (isEx && idx === 0);
+    const primaryLabel = isEx ? (idx === items.length - 1 ? 'Zakończ' : 'Dalej') : 'Pomiń';
+
+    app.innerHTML = `<div class="workout">
+      <div class="w-top"><button class="icon-btn" id="exit" aria-label="Zakończ trening">${icon('close')}</button>
+        <div class="plan">${esc(plan.name)}</div><div class="counter">${idx + 1} / ${items.length}</div></div>
+      <div class="progress">${items.map((_, i) => `<i class="${i < idx || (i === idx && isEx) ? 'on' : ''}"></i>`).join('')}</div>
+      <div class="w-content">
+        ${label ? `<div class="phase">${label}</div><div class="upnext">Za chwilę: ${esc(cur.name)} · ${formatAmount(cur.mode, cur.amount)}</div>` : ''}
+        <div class="w-media ${isEx ? '' : 'dim'}" id="wmedia">${icon('body')}</div>
+        ${isEx ? `<div class="w-title">${tagHtml(cur.type)}<h2>${esc(cur.name)}</h2>${cur.description ? `<p>${esc(cur.description)}</p>` : ''}</div>` : ''}
+        ${durationMs > 0 ? `<div class="ring" role="timer"><svg width="${RING}" height="${RING}">
+            <circle cx="${RING / 2}" cy="${RING / 2}" r="${R}" stroke="var(--surface3)" stroke-width="${STROKE}" fill="none"/>
+            <circle id="ringArc" cx="${RING / 2}" cy="${RING / 2}" r="${R}" stroke="var(--accent)" stroke-width="${STROKE}" stroke-linecap="round" stroke-dasharray="${C} ${C}" fill="none"/></svg>
+            <div class="c"><div class="t" id="ringT"></div><div class="s" id="ringS"></div></div></div>`
+          : isReps ? `<button class="reps" id="reps" aria-label="Policz powtórzenie"><span class="v"><span id="repsV">0</span><small> / ${cur.amount}</small></span><span class="h" id="repsH">Dotknij, żeby liczyć powtórzenia</span></button>` : ''}
+        ${following ? `<div class="nextline">Następne: ${esc(following.name)} · ${formatAmount(following.mode, following.amount)}</div>` : ''}
+      </div>
+      <div class="controls">
+        <button class="side-btn" id="prev" aria-label="Poprzednie ćwiczenie" ${prevDisabled ? 'disabled' : ''}>${icon('prev')}</button>
+        ${durationMs > 0 ? `<button class="btn secondary" id="pause">${icon('pause')}Pauza</button>` : ''}
+        <button class="btn primary" id="next">${primaryLabel}${icon('next')}</button>
+      </div></div>`;
+
+    if (durationMs > 0) updateTimer();
+    $('#exit').addEventListener('click', () => { if (confirm('Przerwać trening?')) back(`#/plan/${planId}`); });
+    $('#prev').addEventListener('click', goPrev);
+    $('#next').addEventListener('click', goNext);
+    $('#pause')?.addEventListener('click', togglePause);
+    $('#reps')?.addEventListener('click', () => {
+      reps += 1;
+      $('#repsV').textContent = reps;
+      $('#repsH').textContent = reps >= cur.amount ? 'Gotowe, przejdź dalej' : 'Dotknij, żeby liczyć powtórzenia';
+      if (reps === cur.amount) tapSuccess(); else tapLight();
+    });
+    const shownPhase = phase;
+    if (cur.media_file && cur.media_kind) {
+      const url = await mediaUrl(cur.media_file);
+      if (url && phase === shownPhase && $('#wmedia')) $('#wmedia').innerHTML = mediaTag(url, cur.media_kind);
+    }
+  }
+
+  // Odliczanie liczone od znacznika czasu, więc nie ucieka, gdy iPhone wstrzyma stronę.
+  const timer = setInterval(() => {
+    if (endAt === null) return;
+    const rem = endAt - Date.now();
+    if (rem <= 0) { endAt = null; remainingMs = 0; tapSuccess(); goNext(); return; }
+    remainingMs = rem;
+    updateTimer();
+    const sec = Math.ceil(rem / 1000);
+    if (sec <= 3 && lastBeep !== sec) { lastBeep = sec; tapLight(); }
+  }, 100);
+  const onVisible = () => { if (document.visibilityState === 'visible' && phase.kind !== 'done') keepAwake(true); };
+  document.addEventListener('visibilitychange', onVisible);
+  keepAwake(true);
+  cleanup = () => { clearInterval(timer); document.removeEventListener('visibilitychange', onVisible); keepAwake(false); };
+  enter({ kind: 'ready' });
+}
+
+/* Ekran: Ustawienia */
+
+async function screenSettings() {
+  showTabs('settings');
+  const stats = await DB.stats();
+  const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  let persisted = null, usage = null;
+  try { persisted = await navigator.storage?.persisted?.(); const est = await navigator.storage?.estimate?.(); usage = est?.usage; } catch {}
+
+  app.innerHTML = `<div class="screen">
+    <h1>Ustawienia</h1>
+    ${standalone ? '' : `<div class="section">Instalacja</div><div class="box">
+      <p>Otwórz tę stronę w Safari, stuknij <b>Udostępnij</b>, a potem <b>Do ekranu początkowego</b>. Aplikacja z ikony działa offline i ma własną, trwalszą pamięć.</p>
+      <p class="muted">Dane dodane w karcie Safari i w aplikacji z ikony mogą być osobne, więc korzystaj z ikony.</p></div>`}
+
+    <div class="section">Kopia zapasowa</div>
+    <div class="box">
+      <p>Kopia to jeden plik .zip z ćwiczeniami, planami i wszystkimi GIF-ami i filmami. Zapisz ją w Plikach albo na iCloud Drive. Ten sam format co w wersji z AltStore, więc możesz tu przywrócić kopię z tamtej aplikacji.</p>
+      <p class="muted">W aplikacji: ${describe(stats)}${stats.media ? `, ${stats.media} z mediami` : ''}</p>
+      <button class="btn primary" id="export">${icon('share')}Eksportuj kopię</button>
+      <div id="exportReady"></div>
+      <button class="btn secondary" id="import">${icon('down')}Przywróć z pliku</button>
+    </div>
+    <p class="note">Przy dużej liczbie filmów eksport może potrwać kilka sekund.</p>
+
+    <div class="section">Trening</div>
+    <div class="box"><div class="switch-row"><span>Dźwięk przy odliczaniu i końcu ćwiczenia</span>
+      <button class="switch ${prefs.sound ? 'on' : ''}" id="sound" role="switch" aria-checked="${prefs.sound}" aria-label="Dźwięk"></button></div>
+      <p class="muted">iPhone nie pozwala stronom wibrować, więc zamiast wibracji są krótkie sygnały. W trybie cichym mogą być niesłyszalne.</p></div>
+
+    <div class="section">Pamięć</div>
+    <div class="box"><p class="muted">Dane są zapisane tylko na tym urządzeniu, w tej przeglądarce.${usage != null ? ` Zajęte miejsce: ${(usage / 1048576).toFixed(1)} MB.` : ''}${persisted === true ? ' Przeglądarka oznaczyła je jako trwałe.' : ''}</p></div>
+  </div>`;
+
+  $('#sound').addEventListener('click', (e) => {
+    prefs.sound = !prefs.sound;
+    e.currentTarget.classList.toggle('on', prefs.sound);
+    e.currentTarget.setAttribute('aria-checked', prefs.sound);
+    if (prefs.sound) { unlockAudio(); tapLight(); }
+  });
+
+  $('#export').addEventListener('click', async (e) => {
+    const btn = e.currentTarget;
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spin"></span>Tworzę kopię…';
+    try {
+      const { file } = await exportBackup();
+      const url = URL.createObjectURL(file);
+      // Udostępnianie musi wyjść z kolejnego stuknięcia, bo iOS blokuje je po dłuższym czekaniu.
+      $('#exportReady').innerHTML = `<p class="muted">Gotowe: ${esc(file.name)} (${(file.size / 1048576).toFixed(1)} MB)</p>
+        ${navigator.canShare?.({ files: [file] }) ? `<button class="btn primary" id="shareNow">${icon('share')}Zapisz w Plikach / udostępnij</button>` : ''}
+        <a class="btn secondary" href="${url}" download="${esc(file.name)}">${icon('down')}Pobierz plik</a>`;
+      $('#shareNow')?.addEventListener('click', () => navigator.share({ files: [file] }).catch((err) => { if (err.name !== 'AbortError') alert(errMsg(err)); }));
+    } catch (err) {
+      alert(`Nie udało się utworzyć kopii: ${errMsg(err)}`);
+    } finally {
+      btn.disabled = false;
+      btn.innerHTML = `${icon('share')}Eksportuj kopię`;
+    }
+  });
+
+  $('#import').addEventListener('click', async (e) => {
+    const btn = e.currentTarget;
+    const file = await pickFile('.zip,application/zip');
+    if (!file) return;
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spin"></span>Wczytuję…';
+    try {
+      const backup = await parseBackup(file);
+      if (confirm(`Przywrócić kopię?\n\nKopia zawiera: ${describe(backup.stats)}.\n\nObecne ćwiczenia i plany zostaną zastąpione. Tego nie da się cofnąć, więc jeśli masz coś nowego, najpierw zrób eksport.`)) {
+        await restoreBackup(backup);
+        alert(`Gotowe. Przywrócono: ${describe(backup.stats)}.`);
+        screenSettings();
+        return;
+      }
+    } catch (err) {
+      alert(`Nie udało się przywrócić: ${errMsg(err)}`);
+    }
+    btn.disabled = false;
+    btn.innerHTML = `${icon('down')}Przywróć z pliku`;
+  });
+}
+
+/* Router (adresy po #, więc działa na GitHub Pages bez konfiguracji serwera) */
+
+async function route() {
+  if (cleanup) { try { cleanup(); } catch {} cleanup = null; }
+  overlay.innerHTML = '';
+  const [path, query] = (location.hash.slice(1) || '/').split('?');
+  const parts = path.split('/').filter(Boolean);
+  window.scrollTo(0, 0);
+  try {
+    if (parts.length === 0) await screenExercises();
+    else if (parts[0] === 'plans') await screenPlans();
+    else if (parts[0] === 'settings') await screenSettings();
+    else if (parts[0] === 'exercise' && parts[1]) await screenExercise(parts[1]);
+    else if (parts[0] === 'plan' && parts[1] && parts[2] === 'pick') await screenPick(Number(parts[1]));
+    else if (parts[0] === 'plan' && parts[1]) await screenPlan(Number(parts[1]), new URLSearchParams(query).get('fresh') === '1');
+    else if (parts[0] === 'workout' && parts[1]) await screenWorkout(Number(parts[1]));
+    else location.replace('#/');
+  } catch (err) {
+    console.error(err);
+    app.innerHTML = `<div class="screen"><h1>Błąd</h1><p class="sub">${esc(errMsg(err))}</p><a class="btn secondary" href="#/">Wróć</a></div>`;
+  }
+}
+window.addEventListener('hashchange', route);
+$$('#tabbar a').forEach((a) => a.addEventListener('click', (e) => { e.preventDefault(); location.replace(a.getAttribute('href')); }));
+
+/* Start */
+
+route();
+navigator.storage?.persist?.().catch(() => {});
+if ('serviceWorker' in navigator) {
+  // Komunikat o nowej wersji tylko przy aktualizacji, nie przy pierwszej instalacji.
+  const hadController = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.register('./sw.js').then((reg) => {
+    reg.addEventListener('updatefound', () => {
+      const w = reg.installing;
+      w?.addEventListener('statechange', () => {
+        if (w.state === 'activated' && hadController && !location.hash.startsWith('#/workout')) {
+          const t = toast('Dostępna nowa wersja aplikacji. <button id="reload">Odśwież</button>', 0);
+          $('#reload', t).addEventListener('click', () => location.reload());
+        }
+      });
+    });
+  }).catch(() => {});
+}
+</script>
+</body>
+</html>
